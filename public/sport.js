@@ -1,3 +1,4 @@
+import {active,swimMotion,coursePosition,interval} from './workouts.js'
 import {arrival,target,windowMs,beat,grade,zone} from './engine.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
 const tau=Math.PI*2
@@ -21,7 +22,8 @@ export function sportsArt(ctx,g,kit,reduced){
  function grad(y,h,colors){const f=ctx.createLinearGradient(0,y,0,y+h);colors.forEach((v,i)=>f.addColorStop(i/(colors.length-1),v));return f}
  function swim(w,h,pads){
   const t=reduced?0:g.clock/1000*(g.boost>0?1.55:1),b=beat(g),dt=arrival(g,g.at)-g.clock,win=windowMs(g),on=Math.abs(dt)<=win
-  const side=target(g),phase=(g.clock-arrival(g,0))/b*Math.PI
+  const wave=active(g)?swimMotion(g,reduced):null
+  const side=target(g),phase=wave?(side+1-dt/interval(g)*(g.plan===1&&g.at%2?2:1))*Math.PI:(g.clock-arrival(g,0))/b*Math.PI
   const m=Math.min(w/375,h/388)
   ctx.lineCap=ctx.lineJoin='round'
   fill(0,0,w,h,grad(0,h,['#0877a6','#075988','#012855','#031c42']))
@@ -35,8 +37,21 @@ export function sportsArt(ctx,g,kit,reduced){
    stroke('#032345',2,[x,0],[x,h])
    for(let i=0;i<27;i++)circ(x,((i+t*3)%27)*h/27,m*4,i%3?'#fb983a':'#ffe6c1',null,0,m*5.5)
   }
+  if(wave){
+   // The surface runs through both hand cues, with a foam edge and a translucent wake.
+   for(let band=0;band<3;band++){
+    ctx.beginPath()
+    for(let x=0;x<=w+7;x+=6){
+     const u=(x/w-.21)/.58,dy=wave.bob(u)
+     ctx.lineTo(x,h*(.416+dy+.018*band)+Math.sin(u*19+wave.t)*band*1.6)
+    }
+    ctx.lineWidth=band===0?2:1;ctx.strokeStyle=band===0?'#abf9ffb3':'#94e7ff70';ctx.stroke()
+    ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath()
+    ctx.fillStyle=grad(h*.27,h*.42,['#62e5ff29','#038bf300']);ctx.fill()
+   }
+  }
   ctx.save()
-  ctx.translate(w*.5,h*.47)
+  ctx.translate(w*.5,h*(.47+(wave?.bob(.5)??0)*.35))
   ctx.scale(m,m)
   for(let i=0;i<120;i++){
    const side=i%2?1:-1,z=((i/120+t*.7)%1)
@@ -64,8 +79,9 @@ export function sportsArt(ctx,g,kit,reduced){
   stroke('#457298',2,[0,-12],[0,20])
   circ(0,-32,14,jersey,'#fff3b3',1.8,16);stroke(dark,4,[-14,-36],[14,-36]);stroke('#ffffcb',2,[-5,-45],[-8,-42])
   ctx.restore()
-  const r=Math.min(w*.137,h*.145),y=h*.36
+  const r=Math.min(w*.137,h*.145)
   for(let j=0;j<2;j++){
+   const y=wave?h*(.416+wave.bob(j)):h*.36
    const x=w*(j?.79:.21),focus=j===side,ready=focus&&on
    const col=ready?'#56ffbf':focus?'#dcf8ff':'#8dbfdd'
    pads.children[j].classList.toggle('picked',ready)
@@ -75,17 +91,17 @@ export function sportsArt(ctx,g,kit,reduced){
    circ(x,y,r*.79,ready?'#47f7b7':focus?'#02254edb':'#001a384f',col,focus?3:1.5)
    ctx.shadowBlur=0
    if(focus){
-    const R=r*(.79+.90*clamp(dt/(b*.91),-.4,1.3))
+    const R=wave?r*(.79+.7*clamp(wave.ring,-.36,1)):r*(.79+.90*clamp(dt/(b*.91),-.4,1.3))
     circ(x,y,R,null,ready?'#f8ffb4':'#78e6ff',3.5)
    }
    caption(x,y,ready?'ЖМИ':j?'П':'Л',ready?dark:col,Math.min(21,r*.49))
    ctx.restore()
   }
-  const msg=on?'Гребок!':side?'Правая рука':'Левая рука'
+  const msg=on?'Гребок!':wave?(g.plan===1?(g.at%2?'Второй':'Первый')+' гребок':wave.label)+' · '+(side?'правая':'левая'):side?'Правая рука':'Левая рука'
   caption(w*.5,h*.85,msg,on?'#54ffbf':'#ecfeff',Math.min(20,h*.079))
   const width=Math.min(w*.56,220)
   fill(w*.5-width/2,h*.925,width,4,'#649bb9')
-  fill(w*.5-width/2,h*.925,width*clamp(1-dt/b,0,1),4,on?'#4ce6aa':'#d7f7ff')
+  fill(w*.5-width/2,h*.925,width*clamp(1-(wave?.ring??dt/b),0,1),4,on?'#4ce6aa':'#d7f7ff')
   return on
  }
  const photo=new Image()
@@ -143,6 +159,16 @@ export function sportsArt(ctx,g,kit,reduced){
   ctx.restore()
   fill(0,h*.55,w,h*.45,grad(h*.55,h*.45,['#0f2239','#03112c']))
   const size=Math.max(11,Math.min(17,h*.045))
+  if(active(g)){
+   const route=g.course.route,at=coursePosition(g)
+   let v=0
+   const elevations=route.map(a=>(v+=a)),low=Math.min(...elevations),span=Math.max(...elevations)-low||1
+   const pts=elevations.map((a,i)=>[w*(.708+i*.028),h*(.135-.096*(a-low)/span)])
+   stroke('#081426ad',5,...pts);stroke('#f3faff',2,...pts)
+   const left=Math.min(8,Math.floor(at)),u=at-left
+   const dot=pts[left].map((x,i)=>x+u*(pts[left+1][i]-x))
+   circ(...dot,5,'#ffcb41',dark)
+  }
   caption(w*.5,h*.085,(steep>1?'Подъём  +':steep< -1?'Спуск  ':'Ровно  ')+Math.round(steep)+'%','#ffffff',size)
   caption(w*.5,h*.647,k.toFixed(1).replace('.',',')+' км/ч',hue,size*1.72)
   const start=w*.085,len=w*.83,y=h*.788
@@ -152,7 +178,7 @@ export function sportsArt(ctx,g,kit,reduced){
   fill(x(lo),y-6,len*(hi-lo)/56,12,green)
   for(const v of [0,lo,hi,50])caption(x(v),y-size*1.26,String(v),v===50?'#ff887d':v?green:'#93bbdb',size*.84)
   circ(x(k),y,9,'white',dark,2)
-  caption(w/2,h*.913,!valid||k<lo+2||k>hi-2?(k>30?'Отпусти педаль':'Зажми педаль'):'Отлично! Держи темп',hue,size*1.06)
+  caption(w/2,h*.913,!valid||k<lo+2||k>hi-2?(k>(lo+hi)/2?'Отпусти педаль':'Зажми педаль'):'Отлично! Держи темп',hue,size*1.06)
   pads.children[0].classList.toggle('picked',pressed)
   return valid
  }

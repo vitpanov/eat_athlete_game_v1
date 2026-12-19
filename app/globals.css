@@ -878,3 +878,30 @@ nav button:first-child{gap:7px}
  .workbody .trainer p{line-height:1.24}
 }
 @media(min-width:600px) and (max-width:820px){.tripArt{right:-3%;width:45%}}
+
+/* Training route selector */
+.workoutPlans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 13px}
+.workoutPlans button{display:grid;justify-items:center;gap:4px;padding:8px 1px;border-radius:12px;border:1px solid #ccdbe4;background:#f6fafc;color:#344f68;font:700 14px Tour,Arial}
+.workoutPlans svg{width:80%;height:24px;color:#7191a9}
+.workoutPlans button[aria-pressed=true]{background:#102e47;color:#fff;border-color:#102e47}
+.workoutPlans button[aria-pressed=true] svg{color:var(--accent)}
+.workoutPlans button:hover,.workoutPlans button:focus-visible{outline:2px solid #099db9;outline-offset:1px}
+@media(max-width:600px){.workoutPlans{gap:5px;margin-bottom:10px}.workoutPlans svg{height:19px}.workoutPlans button{padding:6px 0}.workbody .trainer{margin-bottom:10px}.lesson .filmContent p{font-size:14px}}
+@media(max-width:359px){.workoutPlans button{font-size:12px}}
+@media(max-width:600px) and (max-height:785px){
+ .academy .trainingHead h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .academy .trainingHead{margin-bottom:5px}
+ .academy .base{padding-top:2px}
+ .academy .film{min-height:110px}
+ .academy .lesson .filmContent{padding:9px 11px;max-width:65%}
+ .academy .filmContent h2{margin:3px 0}
+ .academy .filmContent p{line-height:1.2}
+ .academy .workbody{padding:9px 11px}
+ .academy .workbody .norms{margin:6px 0}
+ .academy .workbody .norm{padding:7px}
+ .academy .workbody .norm>div{margin:3px 0}
+ .academy .workoutPlans,.academy .workbody .trainer{margin-bottom:7px}
+ .academy .workbody .trainer{padding:7px}
+ .academy .costline{min-height:32px}
+ .academy .workbody .primary{min-height:46px;padding:10px}
+}

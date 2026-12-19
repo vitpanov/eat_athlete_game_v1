@@ -1,3 +1,6 @@
+import {workouts} from './workouts.js'
+const planFor=j=>p.drill?p.drill.g.plan:(p.plans?.[j]??s.trainingCounts[symbols[j]]%3)
+const workoutFor=g=>workouts[g.sessionSport]?.[g.plan]
 import {cities,sports,symbols,stamp,distance,fresh,unlocked,percent,time,goal,norms,ticket,migrateRace} from './engine.js'
 import {icon,portrait,flag,stars} from './art.js'
 import {attachGlobe} from './globe.js'
@@ -156,11 +159,11 @@ function redraw(){
  const warning=problem?'<small class="notsaved">Сохранение в браузере отключено</small>':''
  if(scene==='athlete')root.innerHTML=`<div class="home sunlight">${header()}${warning}${home(p,s,city,quote)}</div>`
  else if(scene==='camp'){
-  const fix=remedy(s,discipline,hard),focus=missing(city,s)[discipline]
+  const fix=remedy(s,discipline,hard),plan=planFor(discipline)
   const hint=fix?fix[2]+'. Нажми «'+fix[1]+'» внизу.':p.drill?'Занятие сохранено. Нажми «Продолжить» или отмени его, чтобы сменить вид спорта.':
-   (focus?'До норматива не хватает '+focus+'. ':'Норматив сдан. ')+['Лови зелёный круг.','Отпусти педаль у верхней границы.','Направляй бегуна в просвет между барьерами.'][discipline]+' Банан удвоит дистанцию дважды.'
+   workouts[discipline][plan].tip
   const avatar=`<button class="smallPortrait" data-do="athlete"><span class="headShot"><i class="rider pose${a.pose}"></i></span><span>${esc(p.name)}<small>${a.label}</small></span></button>`
-  root.innerHTML=`<div class="home academy sunlight">${header()}${warning}${training(p,s,city,discipline,hard,coachSays(quote||hint),avatar,careButtons(a))}</div>`
+  root.innerHTML=`<div class="home academy sunlight">${header()}${warning}${training(p,s,city,discipline,hard,coachSays(quote||hint),avatar,careButtons(a),plan)}</div>`
  }else if(scene==='map')choose(city,false)
 }
 let resetSpeech
@@ -189,7 +192,7 @@ function selectSport(j){
  else camp(j)
 }
 function beginDrill(){
- const d=p.drill||startDrill(s,discipline,hard,city,crypto.getRandomValues(new Uint32Array(1))[0]>>>1)
+ const d=p.drill||startDrill(s,discipline,hard,city,crypto.getRandomValues(new Uint32Array(1))[0]>>>1,planFor(discipline))
  if(!d){const x=remedy(s,discipline,hard);if(x)info(x[2]);return}
  clearView();drilling=true;g=d.g;p.drill=d;city=g.city
  checkpoint(false)
@@ -197,11 +200,14 @@ function beginDrill(){
 }
 function drillPause(){
  scene='brief'
- progressFrame(`<div class="overline">Тренировка · Пауза</div><h2>${lessons[g.stage]}</h2>${coachSays(rules[g.stage]+' Банан удваивает два удачных действия за этап.',null)}<h3>${g.hits} из ${goal(g)} · ${stamp(time(g))}</h3>
+ progressFrame(`<div class="overline">Тренировка · Пауза</div><h2>${workoutFor(g)?.name??lessons[g.stage]}</h2>${coachSays((workoutFor(g)?.rule??rules[g.stage])+' Банан удваивает два удачных действия за этап.',null)}<h3>${g.hits} из ${goal(g)} · ${stamp(time(g))}</h3>
  ${btn('go','Продолжить','play','primary')}${btn('exit','Сохранить и выйти','save')}${btn('drop','Отменить занятие','close')}`)
 }
 function drillEnd(){
  const before=eligible(city,s,p),d=p.drill,j=d.j,r=settleDrill(s,d)
+ if(r?.ok&&d.g.plan!=null){
+  p.plans??={};p.plans[j]=(d.g.plan+1)%3
+ }
  delete p.drill;save();g=null;drilling=false;camp()
  if(!r?.ok){info(r?.message||'Занятие уже записано');return}
  say(r.tag);redraw()
@@ -210,6 +216,7 @@ function drillEnd(){
  <div class="gain s${j}">${icon(symbols[j],40)}${names[j]}<b>${r.from} → ${r.to}</b></div>
  <div class="split">${stamp(d.g.splits[0])} · Ошибок ${d.g.miss}<b>+${r.coins} крошек</b></div>
  <p>${r.tag}</p>
+ ${workoutFor(d.g)?'<p>Следом в этой дисциплине — «'+workouts[j][planFor(j)].name+'».</p>':''}
  ${r.bonus&&r.to<100?'<small class="extraPoint">+1 за технику уже в результате</small>':''}
  <p>${up?'Открыт старт «'+cities[city].name+'». '+chapters[city].opening:ok?'Можно выходить на старт.':'Дальше · '+names[discipline]+' · '+s.skills[symbols[discipline]]+' из '+norms[city][discipline]}</p>
  ${join?btn('invite','Войти к другу','users','primary'):ok?btn('goalmap','На старт · '+cities[city].name,'flag','primary'):btn('close','Следующее занятие','bolt','primary')}
@@ -397,7 +404,7 @@ function brief(resume=false){
 function countdown(ms=2400){
  scene='countdown'
  const ref=session,until=performance.now()+ms
- progressFrame(`<div class="overline">${sports[g.stage]} · ${drilling?'Тренировка':distance(cities[city].legs[g.stage])}</div><div class="number" id="count"></div><p>${rules[g.stage]}</p>`)
+ progressFrame(`<div class="overline">${sports[g.stage]} · ${drilling?(workoutFor(g)?.name??'Тренировка'):distance(cities[city].legs[g.stage])}</div><div class="number" id="count"></div><p>${workoutFor(g)?.rule??rules[g.stage]}</p>`)
  let prev=0
  function count(){
   if(ref!==session||scene!=='countdown')return
@@ -410,7 +417,7 @@ function countdown(ms=2400){
 }
 function go(){
  window.scrollTo(0,0);scene='race';g.mode='play';tone(880,.3)
- stopPlay=runGame({root,g,icon,flag,cover,kit:s.kit,peer:peerBox(),tone,checkpoint,pause,help:rules[g.stage],onEnd:()=>{
+ stopPlay=runGame({root,g,icon,flag,cover,kit:s.kit,peer:peerBox(),tone,checkpoint,pause,help:workoutFor(g)?.rule??rules[g.stage],onEnd:()=>{
   tone(1040,.4)
   if(drilling)drillEnd()
   else if(g.stage===3)endRace()
@@ -485,6 +492,10 @@ document.addEventListener('click',e=>{
  if(b.dataset.do!=='sound'&&!('lane' in b.dataset))tone(520,.045)
  const a=b.dataset
  if(a.city!=null)choose(+a.city)
+ else if(a.plan!=null&&!p.drill&&workouts[discipline]?.[+a.plan]){
+  p.plans??={};p.plans[discipline]=+a.plan;quote='';save();redraw()
+  root.querySelector('[data-plan="'+a.plan+'"]')?.focus({preventScroll:true})
+ }
  else if(a.train!=null)selectSport(+a.train)
  else if(a.change!=null){delete p.drill;save();camp(+a.change)}
  else if(a.pact){
@@ -507,7 +518,7 @@ function invite(){
  const match=location.hash.match(/^#join=([A-Z2-9]{8})$/i)
  if(match){if(scene!=='map')visit(city);pair(match[1].toUpperCase())}
  else if(location.hash==='#camp'&&scene!=='camp')camp()
- else if(location.hash==='#run'){if(scene==='race')pause();camp(2);selectSport(2)}
+ else if(['#swim','#bike','#run'].includes(location.hash)){if(scene==='race')pause();const j=['#swim','#bike','#run'].indexOf(location.hash);camp(j);selectSport(j)}
  else if(location.hash==='#map'&&scene!=='map')visit(city)
  else if(!location.hash&&scene!=='athlete')athlete()
 }
@@ -516,6 +527,6 @@ window.addEventListener('hashchange',invite)
 dialog.addEventListener('cancel',()=>{if(['athlete','map','camp'].includes(scene)){session++;waiting=false}})
 if(initial==='#camp')camp()
 else if(initial==='#map')map()
-else if(initial==='#run'){camp(2);selectSport(2)}
+else if(['#swim','#bike','#run'].includes(initial))invite()
 else if(initial.startsWith('#join')){map();history.replaceState(null,'',initial);invite()}
 else athlete()

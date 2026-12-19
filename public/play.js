@@ -1,3 +1,4 @@
+import {workouts,active} from './workouts.js'
 import {runnerArt} from './run.js'
 import {coachName,coachPic,sprite} from './hub.js'
 import {sportsArt} from './sport.js'
@@ -10,7 +11,7 @@ export function runGame({root,g,icon,flag,cover,peer,tone,kit,checkpoint,pause,h
  const signs=['Жми на зелёный круг','Зажми для разгона, отпусти для наката','Ищи свободную дорожку']
  root.innerHTML=`<div class="game s${j}"><div class="skyline">${cover(g.city)}</div>
  <div class="cab">
- <div class="hud"><div><strong>${g.drill?'Тренировка':flag(g.city)+c.name}</strong><small>${sports[j]} · ${g.drill?(g.effort?'Темп':'Легко'):(j+1)+' / 3'}</small></div><b id="watch"></b><button class="pause mini" data-do="pause" aria-label="Пауза">${icon('pause',24)}</button></div>
+ <div class="hud"><div><strong>${g.drill?(workouts[j][g.plan]?.name??'Тренировка'):flag(g.city)+c.name}</strong><small>${sports[j]} · ${g.drill?(g.effort?'Интервалы':'Легко'):(j+1)+' / 3'}</small></div><b id="watch"></b><button class="pause mini" data-do="pause" aria-label="Пауза">${icon('pause',24)}</button></div>
  <div class="ribbon">${icon(symbol,32)}<div class="metric"><div><b id="metres"></b><span>${distance(leg)}</span></div><div class="meter"><div id="fill"></div></div></div></div>
  ${peer}
  <div class="raceStats"><span id="points"></span><b id="combo"></b><span id="countLabel"></span></div>
@@ -123,7 +124,7 @@ export function runGame({root,g,icon,flag,cover,peer,tone,kit,checkpoint,pause,h
   let line
   if(j===0){
    const on=Math.abs(arrival(g,g.at)-g.clock)<=windowMs(g)
-   line=(on?'Жми ':'Приготовься · ')+(target(g)?'справа':'слева')
+   line=(on?'Жми ':active(g)&&g.plan===1&&g.at%2?'Ещё раз · ':'Приготовься · ')+(target(g)?'справа':'слева')
   }else if(j===1){
    const [lo,hi]=zone(g)
    line=g.speed<lo*100?'Зажми педаль':g.speed>hi*100?'Отпусти педаль':pressed?'Отпусти у края зоны':'Поддай у нижнего края'

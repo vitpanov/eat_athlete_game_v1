@@ -1,3 +1,13 @@
+import {workouts} from './workouts.js'
+function routeCards(j,chosen){
+ return '<div class="workoutPlans" role="group" aria-label="Программа тренировки">'+workouts[j].map(({name,shape},i)=>{
+  let h=0
+  const samples=shape.map(x=>j===0?x:(h+=x))
+  const low=Math.min(...samples),range=Math.max(...samples)-low||1
+  const line=samples.map((v,k)=>k*10+','+(20-(v-low)/range*17).toFixed(1)).join(' ')
+  return `<button data-plan="${i}" aria-pressed="${chosen===i}"><svg viewBox="-2 0 94 24" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,24 ${line} 90,24" fill="currentColor" opacity=".14"/><polyline points="${line}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>${name}</button>`
+ }).join('')+'</div>'
+}
 import {icon,flag,styleCity} from './art.js'
 import {cities,sports,symbols,stamp,distance,norms,unlocked,percent} from './engine.js'
 import {trainingPreview,GEAR} from './camp/game.js'
@@ -49,7 +59,8 @@ export function board(p,s,i){
  <div class="strip">${cities.map((d,j)=>`<button class="city ${j===i?'chosen':''}" aria-pressed="${j===i}" data-city="${j}">${cover(j)}<span class="rank">${serial(j)}</span>${p.best[j]?`<i class="completed">${icon('check',16)}</i>`:!eligible(j,s,p)&&!p.solo[j]?`<i>${icon('lock',15)}</i>`:'<i class="available">'+icon('play',13)+'</i>'}<strong>${flag(j)}${d.name}</strong>${p.solo[j]?`<em style="width:${percent(p.solo[j].g)}%"></em>`:''}</button>`).join('')}</div>`
 }
 const ico={energy:'bolt',water:'drop',fuel:'meal',mood:'happy',fatigue:'heart'}
-export function training(p,s,i,j,hard,mentor,portraitCard,careTray){
+export function training(p,s,i,j,hard,mentor,portraitCard,careTray,plan){
+ const workout=workouts[j][plan]
  const ready=eligible(i,s,p),k=symbols[j],c=cities[i]
  const t=trainingPreview(s,k,hard),fix=remedy(s,j,hard),d=p.drill
  const train=btn('drill',d?'Продолжить · '+d.g.hits+' / '+d.g.drill:'Начать тренировку','play','primary')
@@ -59,10 +70,11 @@ export function training(p,s,i,j,hard,mentor,portraitCard,careTray){
  <div class="deck">
  <section class="lesson s${j}">
  <div class="film">${cinema(j)}
- <div class="filmContent"><div class="overline">${names[j]}</div><h2>${lessons[j]}</h2><p>${['Нажимай по очереди на зелёные круги слева и справа.','Держи скорость в зелёной зоне. Зажми для разгона, отпусти для наката.','Нажми на свободную дорожку между барьерами. Ищи зелёную галочку.'][j]}</p></div></div>
+ <div class="filmContent"><div class="overline">${names[j]}</div><h2>${workout?.name??lessons[j]}</h2><p>${workout?.rule??['Нажимай по очереди на зелёные круги слева и справа.','Держи скорость в зелёной зоне. Зажми для разгона, отпусти для наката.','Нажми на свободную дорожку между барьерами. Ищи зелёную галочку.'][j]}</p></div></div>
  <div class="workbody">
  <div class="goalTitle"><b>${flag(i)} Цель · ${c.name}</b><button data-do="goalmap" class="${ready?'cleared':''}">${icon(ready?'check':'map',17)}${ready?'На старт':'На карту'}</button></div>
  ${requirements(s,i,j)}
+ ${d?'':routeCards(j,plan)}
  ${mentor}${d?`<div class="loadline">Сохранено · ${names[d.j]} · ${d.intense?'Интервалы':'Легко'}<button data-do="drop">Отменить</button></div>`:`<div class="intensity">${[false,true].map(h=>{
  const z=trainingPreview(s,k,h)
  return `<button data-do="${h?'intense':'easy'}" aria-pressed="${hard===h}">${h?'Интервалы':'Легко'} <span>+${Math.min(100-s.skills[k],z.gain)}</span></button>`}).join('')}</div>`}

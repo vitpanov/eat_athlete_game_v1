@@ -1,4 +1,5 @@
-import {cueForRun,windowMs} from './engine.js'
+import {active,slopeAt} from './workouts.js'
+import {cueForRun,windowMs,runLead} from './engine.js'
 
 // A three-lane course. The canvas and taps share one perspective projection.
 export function runnerArt(ctx,g,kit,reduced){
@@ -6,8 +7,10 @@ export function runnerArt(ctx,g,kit,reduced){
  const clamp=(v,l=0,r=1)=>Math.min(r,Math.max(l,v))
  const stripe=kit==='violet'?'#dca2ff':kit==='sunset'?'#ff7754':'#ffd044'
  const tau=2*Math.PI
+ let tilt=0
  let lane=g.lane,move=0,phase=0,shake=0,gate=null
- const widthAt=y=>.52+.58*clamp((y-.18)/.78)
+ const horizon=()=>.18-tilt*.007
+ const widthAt=y=>.52+.58*clamp((y-horizon())/(.96-horizon()))
  const xAt=(x,y)=>.5+(x-1)*widthAt(y)/3
  function laneAt(x,y){return clamp(Math.floor(1.5+(x-.5)*3/widthAt(y)),0,2)}
  function stroke(c,n,...p){
@@ -90,10 +93,13 @@ export function runnerArt(ctx,g,kit,reduced){
  function draw(w,h,pads,delta,waiting){
   const {lane:free,dt,canTap}=cueForRun(g)
   const fast=g.boost>0,t=reduced?0:delta
-  const p=clamp((1800-dt)/(1800+windowMs(g)))
-  const y=.32+.38*p
+  const slope=active(g)?slopeAt(g):0,lead=runLead(g)
+  tilt+=(slope-tilt)*(reduced?1:1-Math.exp(-delta/160))
+  const top=horizon()
+  const p=clamp((lead-dt)/(lead+windowMs(g)))
+  const y=top+.14+(.56-top)*p
   lane+=reduced?g.lane-lane:(g.lane-lane)*(1-Math.exp(-delta/60))
-  const speed=fast?1.65:1
+  const speed=(fast?1.65:1)*(1-tilt*.043)
   move=(move+t*speed*.002)%1;phase+=t*speed*.010
   shake=Math.max(0,shake-delta)
   ctx.save()
@@ -104,23 +110,32 @@ export function runnerArt(ctx,g,kit,reduced){
    ctx.drawImage(backdrop,cw*(g.city%3),g.city>2?ch:0,cw,ch,0,0,w,h*.30)
   }
   box(gradient(h*.24,'#05204177','#05204116','#092746'),0,0,w,h*.32)
-  box(gradient(h,'#345377','#142d4b','#061a36'),0,h*.18,w,h*.82)
+  box(gradient(h,'#345377','#142d4b','#061a36'),0,h*top,w,h*(1-top))
   const point=(i,y)=>[xAt(i,y)*w,h*y]
   for(let i=0;i<3;i++){
    const valid=canTap&&i===free
    pads.children[i].classList.toggle('picked',valid)
-   polygon(valid?'#26ffb52e':i%2?'#ffffff08':'#13244536',point(i-.5,.18),point(i+.5,.18),point(i+.5,1),point(i-.5,1))
+   polygon(valid?'#26ffb52e':i%2?'#ffffff08':'#13244536',point(i-.5,top),point(i+.5,top),point(i+.5,1),point(i-.5,1))
    if(valid)stroke('#61ffd699',2,point(i-.43,y),point(i-.43,.99),point(i+.43,.99),point(i+.43,y))
   }
   for(let i=-.5;i<3;i++){
    const side=i<0||i>2
-   if(side)stroke('#e3f4fd',4,point(i,.18),point(i,1))
+   if(side)stroke('#e3f4fd',4,point(i,top),point(i,1))
    for(let j=-1;j<10;j++){
     const u=(move+j)/9
     if(u<0)continue
-    const a=.183+.88*u**1.25,b=.183+.88*(u+.059)**1.25
+    const a=top+(.99-top)*u**1.25,b=top+(.99-top)*(u+.059)**1.25
     stroke(side?stripe:'#dfffff80',side?6:2+u,point(i,a),point(i,b))
    }
+  }
+  if(active(g)){
+   const green=slope>0?'#ffd36a':slope<0?'#71fdd2':'#eff8ff'
+   const label=slope>0?'Подъём  +'+slope+'%':slope<0?'Спуск  '+slope+'%':'Ровно  0%'
+   const font=clamp(h*.043,12,17)
+   ctx.font='bold '+font+'px Tour,Arial';ctx.textAlign='center';ctx.textBaseline='middle'
+   const ww=ctx.measureText(label).width+22
+   box('#041a35ed',10,9,ww,font+14,9)
+   ctx.fillStyle=green;ctx.fillText(label,10+ww/2,16+font/2)
   }
   if(fast&&!reduced)for(let k=0;k<16;k++){
    const side=k%2?-1:1,yy=((k*.126+move*.2)%1)*h

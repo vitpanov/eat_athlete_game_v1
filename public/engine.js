@@ -1,3 +1,4 @@
+import {active,scheduled,interval,slopeAt,coursePosition,interpolate} from './workouts.js'
 // The race simulation is independent of animation frames and wall time.
 // Every opponent gets the same chart. A pause only freezes the local clock.
 export const cities=[
@@ -29,9 +30,17 @@ export function pattern(seed,i,stage){
 export const goal=g=>g.drill||[12,14,12][Math.min(2,g.stage)]+3*g.city
 export const beat=g=>[1390,970,1190][Math.min(2,g.stage)]-level(g)*[82,42,90][Math.min(2,g.stage)]
 // Long strokes on the coast. Every fourth catch has a short breathing pause.
-export const arrival=(g,i)=>(g.stage===0?1450:2100)+i*beat(g)+(g.stage===0&&level(g)>0&&i>0&&i%4===0?130:0)
-export const windowMs=g=>Math.round(beat(g)*(g.stage===0?.285:.40))
-export const target=(g,i=g.at)=>pattern(g.seed,i,g.stage)
+export const arrival=(g,i)=>active(g)&&g.stage!==1?scheduled(g,i):(g.stage===0?1450:2100)+i*beat(g)+(g.stage===0&&level(g)>0&&i>0&&i%4===0?130:0)
+export const windowMs=g=>active(g)&&g.stage!==1?Math.round(Math.min(beat(g),interval(g))*(g.stage===0?.285:.34)):Math.round(beat(g)*(g.stage===0?.285:.40))
+export function target(g,i=g.at){
+ if(active(g)){
+  if(g.stage===0&&g.plan===1)return Math.floor(i/2)%2
+  if(g.stage===2&&g.plan===1)return [0,1,2,1][(i+(g.seed%2)*2)%4]
+  if(g.stage===2&&g.plan===2)return (g.seed%3+i+Math.floor(i/3))%3
+ }
+ return pattern(g.seed,i,g.stage)
+}
+export const runLead=g=>active(g)&&g.at?Math.max(800,Math.round(interval(g)*.94)):1800
 export const time=g=>g.splits.reduce((a,b)=>a+b,0)+g.clock+g.penalty
 export const percent=g=>g.stage===3?100:Math.floor(100*(g.stage+g.hits/goal(g))/3)
 // 0 ready, 2/1 remaining double-distance actions, -1 spent. Each leg starts fresh.
@@ -65,18 +74,25 @@ function miss(g,consume){
 export function cueForRun(g){
  const dt=arrival(g,g.at)-g.clock
  const lane=target(g)
- return {lane,label:['Слева','По центру','Справа'][lane],canTap:dt<=1800&&dt>=-windowMs(g),dt}
+ return {lane,label:['Слева','По центру','Справа'][lane],canTap:dt<=runLead(g)&&dt>=-windowMs(g),dt}
 }
 // The bicycle stores hundredths of km/h and milliseconds of work in the green zone.
 // No physical input is serialized, so returning from a pause never holds a pedal down.
 const level=g=>g.drill?g.effort:g.city
 export function grade(g,t=g.clock){
+ if(active(g)&&g.stage===1)return slopeAt(g)
  const i=level(g)
  const height=[2.5,3.8,4.7,1.8,7.3,5.9][i]
  const wind=i===3?2.45*Math.sin(t/890):0
  return Math.sin((g.seed%19)+t/(2050-170*i))*height+Math.sin(t/540)*(.25+.16*i)+wind
 }
-export function zone(g){return [19+level(g),41-level(g)]}
+export function zone(g){
+ if(active(g)&&g.stage===1&&g.plan===2){
+  const center=Math.round(interpolate([26,33,38,31,23,30,38,32,23,32],coursePosition(g)))
+  const radius=g.effort?6:8
+  return [center-radius,center+radius]
+ }
+ return [19+level(g),41-level(g)]}
 export function cycling(g,delta,pressed){
  const [lo,hi]=zone(g)
  const before=g.speed
@@ -87,7 +103,7 @@ export function cycling(g,delta,pressed){
   g.roll+=Math.round(delta)
   if(g.roll>=beat(g)){
    g.roll-=beat(g)
-   return hit(g,Math.abs(g.speed/100-30)<5)
+   return hit(g,Math.abs(g.speed/100-(lo+hi)/2)<5)
   }
  }
  if(g.speed>=5000&&before<5000)return miss(g,true)
@@ -103,7 +119,7 @@ export function tap(g,lane){
  if(g.mode!=='play'||g.stage===1||lane<0||lane>=(g.stage?3:2))return
  g.lane=lane
  const lag=g.clock-arrival(g,g.at)
- if(g.stage===2&&lag< -1800)return {early:true}
+ if(g.stage===2&&lag< -runLead(g))return {early:true}
  if(g.stage===0&&lag< -windowMs(g))return {early:true}
  if(lane!==target(g)||lag>windowMs(g))return miss(g,true)
  return hit(g,g.stage===2?lag< -290:Math.abs(lag)<windowMs(g)*.47)

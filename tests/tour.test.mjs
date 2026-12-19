@@ -406,3 +406,87 @@ test('Unrelated existing nicknames and an explicit choice in classic camp are pr
   assert.deepEqual(p,{name})
  }
 })
+
+import {active,interval,swimMotion,slopeAt,workouts} from '../public/workouts.js'
+import {grade,runLead} from '../public/engine.js'
+
+test('All nine routes finish on both difficulties, with or without a boost, through pause and reload',()=>{
+ for(const city of [0,5])for(const intense of [false,true])for(const boost of [false,true]){
+  for(const [j,group] of workouts.entries())for(const plan of group.keys()){
+   const s=createGame(),d=startDrill(s,j,intense,city,735,plan)
+   let g=d.g,paused=false
+   g.mode='play'
+   if(boost)accelerate(g)
+   for(let i=0;g.stage===j&&i<2000;i++){
+    if(g.hits>=2&&!paused){
+     g.mode='pause'
+     const before=structuredClone(g)
+     tick(g,3000)
+     g=migrateRace(JSON.parse(JSON.stringify(g)))
+     assert.deepEqual(g,before)
+     paused=true;g.mode='play'
+    }
+    if(j===1){
+     const [lo,hi]=zone(g)
+     tick(g,20,g.speed<50*(lo+hi))
+    }else{
+     const delay=arrival(g,g.at)-g.clock-(j===2?runLead(g)*.42:0)
+     assert.ok(delay>=0)
+     tick(g,delay)
+     assert.equal(tap(g,target(g)).ok,true)
+    }
+   }
+   assert.equal(g.stage,j+1);assert.equal(g.miss,0);assert.ok(paused)
+   d.g=g;assert.ok(settleDrill(s,d).ok);assert.equal(settleDrill(s,d),null)
+  }
+ }
+})
+test('Paired strokes change hands only after two signals and do not accept a double tap',()=>{
+ const g=startDrill(createGame(),0,false,0,45,1).g
+ assert.deepEqual(Array.from({length:6},(_,i)=>target(g,i)),[0,0,1,1,0,0])
+ g.mode='play';tick(g,1450);tap(g,0)
+ assert.equal(tap(g,0).early,true)
+ assert.ok(interval(g,1)<interval(g,2))
+})
+test('Storm has varied timing, readable windows, vertical motion and a motion-reduced mode',()=>{
+ for(const seed of [0,1111,137,1234999]){
+  const g=startDrill(createGame(),0,true,5,seed,2).g
+  assert.ok(new Set(g.course.times.slice(1).map((t,i)=>t-g.course.times[i])).size>3)
+  for(g.at=0;g.at<40;g.at++){
+   g.clock=arrival(g,g.at)
+   assert.equal(swimMotion(g).ring,0)
+   assert.equal(swimMotion(g,true).bob(0),0)
+   const pos=swimMotion(g).bob(0)
+   g.clock-=220
+   assert.notEqual(swimMotion(g).bob(0),pos)
+   assert.ok(swimMotion(g).ring>0)
+   assert.ok(windowMs(g)+windowMs({...g,at:g.at+1})<interval(g,g.at+1))
+  }
+ }
+})
+test('Climbing resists pedalling, sprint target shifts and the downhill run has less reaction time',()=>{
+ const make=(j,plan)=>startDrill(createGame(),j,true,0,123,plan).g
+ const hill=make(1,1),down=make(1,1),sprint=make(1,2),run=make(2,2)
+ hill.hits=3;down.hits=8
+ assert.ok(grade(hill)>6&&grade(down)<-6)
+ for(const g of [hill,down]){g.mode='play';tick(g,20,true)}
+ assert.ok(down.speed>hill.speed)
+ assert.notDeepEqual(zone(sprint),zone({...sprint,hits:2}))
+ run.at=1;const uphill=runLead(run)
+ run.at=5;assert.ok(slopeAt(run)<0&&runLead(run)<uphill)
+ run.clock=arrival(run,run.at)-runLead(run)-1;run.mode='play'
+ assert.ok(!cueForRun(run).canTap&&tap(run,target(run)).early)
+ tick(run,1);assert.ok(cueForRun(run).canTap&&tap(run,target(run)).ok)
+})
+test('Legacy drills and live races retain old cue timing and lane choices',()=>{
+ const g={...fresh(0,125),drill:6,effort:0}
+ for(const stage of [0,1,2]){
+  g.stage=stage
+  const race={...fresh(0,125),stage}
+  assert.equal(active(g),false)
+  for(let i=0;i<12;i++){
+   assert.equal(arrival(g,i),arrival(race,i))
+   assert.equal(target(g,i),target(race,i))
+  }
+ }
+})

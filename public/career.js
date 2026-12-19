@@ -1,3 +1,4 @@
+import {chart,workouts} from './workouts.js'
 import {cities,symbols,qualified,ticket,unlocked,norms,fresh,finish} from './engine.js'
 import {canTrain,act,clamp,trainingPreview} from './camp/game.js'
 
@@ -94,10 +95,11 @@ export function remedy(s,j,intense){
  if(s.fuel<Math.max(20,t.fuel))return ['meal','Съесть пасту',error]
  return s.today.drinks>=3?['sleep','Выспаться','Фляги закончились']:['water','Попить воды',error]
 }
-export function startDrill(s,j,intense,city,seed){
+export function startDrill(s,j,intense,city,seed,plan=s.trainingCounts[symbols[j]]%3){
  if(remedy(s,j,intense))return null
  const g=fresh(city,seed)
  g.stage=j;g.drill=intense?10:6;g.effort=intense?Math.max(2,city):0
+ g.plan=workouts[j][plan]?plan:0;g.sessionSport=j;g.course=chart(g)
  return {g,j,intense}
 }
 export function settleDrill(s,d){
