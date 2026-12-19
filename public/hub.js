@@ -5,9 +5,10 @@ import {statsRU,advice,chapters,eligible,missing,specialty} from './career.js'
 import {esc,food,cinema,btn} from './club.js'
 
 export const sprite=n=>'<i aria-hidden="true" class="pic pic'+n+'"></i>'
-export const coachPic=()=>'<span class="maxpic">'+sprite(0)+'</span>'
-export function maxSays(copy,action='show',label='Покажи'){
- return `<aside class="trainer">${coachPic()}<div><b>Тренер Макс</b><p>${esc(copy)}</p></div>${action?'<button data-do="'+action+'">'+label+'</button>':''}</aside>`
+export const coachName='Николай'
+export const coachPic=()=>'<span class="coachPic">'+sprite(0)+'</span>'
+export function coachSays(copy,action='show',label='Покажи'){
+ return `<aside class="trainer">${coachPic()}<div><b>Тренер ${coachName}</b><p>${esc(copy)}</p></div>${action?'<button data-do="'+action+'">'+label+'</button>':''}</aside>`
 }
 const icons={energy:'bolt',water:'drop',fuel:'meal',fatigue:'heart',mood:'happy'}
 export function dashboard(s){
@@ -41,7 +42,7 @@ export function home(p,s,i,quote){
  </section>
  <div class="fuelBar">${dashboard(s)}${careButtons(a)}</div>
  </div>
- ${maxSays(quote||a.text)}
+ ${coachSays(quote||a.text)}
  <aside class="passport">
  <button class="destination" data-do="goalmap">
  <div class="tripArt"><svg viewBox="0 0 360 360"><g fill="none" stroke="#ffd175" stroke-width="1.25"><path d="M119 111Q60 51 35 135Q67 115 93 141 Q109 134 122 163 Q210 115 218 192 Q278 88 311 137"/></g><path id="pathline" d="M119 111Q60 51 35 135" fill="none" stroke="#66ffdc" stroke-width="2"/><circle fill="#fff" r="3"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#pathline"/></animateMotion></circle>${[[119,111],[35,135],[93,141],[122,163],[218,192],[311,137]].map(([x,y],j)=>`<g transform="translate(${x},${y})"><circle r="${i===j?7:4}" fill="none" stroke="#74ffe0" stroke-width="1.4"/><circle r="${i===j?4:2}" fill="#93ffe2"/></g>`).join('')}</svg></div>
@@ -78,6 +79,6 @@ export function stateInfo(s,p,i){
  <div class="split">Готовность<b>${readiness(s)} из 100</b></div>
  <div class="split">Форма · средний навык<b>${fitness(s)}</b></div>
  <p>Специализация зависит от того, какой навык вырос сильнее. Первые три шкалы заполняй, усталость снижай. Выше 45 усталости навыки растут медленнее. Настроение влияет на общую готовность.</p>
- ${maxSays(a.text,null)}
+ ${coachSays(a.text,null)}
  ${btn('menu','Покормить','meal','primary')}${btn('restMenu','Восстановление','moon')}`
 }

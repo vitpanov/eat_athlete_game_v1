@@ -5,9 +5,9 @@ import {runGame} from './play.js'
 import {SAVE_KEY,createGame,restoreGame,act,buy,sleep,clubChallenge} from './camp/game.js'
 import {names,chapters,rules,lessons,line,suggest,remedy,trainingCity,eligible,startDrill,settleDrill,claim,eat,challenge,terrain} from './career.js'
 import {esc,btn,mini,cover,serial,food,cost,overview,board,training,requirements,book,store,recipeText} from './club.js'
-import {home,maxSays,careButtons,dailyMenu,stateInfo,sprite} from './hub.js'
+import {home,coachSays,careButtons,dailyMenu,stateInfo,sprite} from './hub.js'
 import {walkthrough,dismiss} from './coach.js'
-import {advice,missing} from './career.js'
+import {advice,missing,updateNickname,chooseNickname} from './career.js'
 const root=document.querySelector('#tour'),$=id=>document.getElementById(id)
 const key='edible-world-tour-1'
 let problem=false,profile,s,globe,drilling=false,discipline=0,hard=false,quote=''
@@ -18,13 +18,14 @@ function read(k,decode){
   try{return decode(raw)}catch{localStorage.setItem(k+'-recovery',raw);return null}
  }catch{problem=true;return null}
 }
-s=read(SAVE_KEY,restoreGame)||createGame('Виталя')
+s=read(SAVE_KEY,restoreGame)||createGame()
 profile=read(key,raw=>{
  const v=JSON.parse(raw)
  if(v.v!==1||!v.best||!v.rooms||!Array.isArray(v.history)||!v.solo||typeof v.id!=='string')throw Error('save')
  return v
 })
 const p=profile||{v:1,id:crypto.randomUUID(),name:s.name,sound:!!s.sound,sel:0,best:{},history:[],solo:{},rooms:{}}
+if(profile)updateNickname(p,s)
 for(const r of [...Object.values(p.solo),...Object.values(p.rooms)])migrateRace(r.g)
 if(p.drill?.g) migrateRace(p.drill.g)
 if(p.invite&&(!cities[p.invite.city]||!/^[A-Z2-9]{8}$/.test(p.invite.code)))delete p.invite
@@ -80,7 +81,7 @@ function map(i=city){
  clearView();scene='map';city=i
  history.replaceState(null,'',location.pathname+location.search+'#map')
  root.innerHTML=`<div class="home">${sky}${header()}<section class="atlas"><div id="mapspace"></div><div class="shading"></div><div id="overview"></div>
- <div class="zoom">${mini('plus','Приблизить','plus')}${mini('minus','Отдалить','minus')}${mini('reset','Общий вид','focus')}</div><button class="spinHint" data-do="spin">${icon('rotate',20)}Вращай глобус</button></section><section id="course"></section><div class="mapCoach">${maxSays("Крути глобус и выбери город. Подтяни три навыка, пройди гонку и забери блюдо в своё меню.")}</div></div>`
+ <div class="zoom">${mini('plus','Приблизить','plus')}${mini('minus','Отдалить','minus')}${mini('reset','Общий вид','focus')}</div><button class="spinHint" data-do="spin">${icon('rotate',20)}Вращай глобус</button></section><section id="course"></section><div class="mapCoach">${coachSays("Крути глобус и выбери город. Подтяни три навыка, пройди гонку и забери блюдо в своё меню.")}</div></div>`
  globe=attachGlobe($('mapspace'),p.best)
  choose(city,false)
 }
@@ -90,7 +91,7 @@ function modal(title,html,tag='Мировой тур'){
  dialog.scrollTop=0
 }
 function help(){
- modal('Как играть',`${maxSays('Тренируйся, ешь и отдыхай. За каждый город я привезу тебе новое блюдо. На дистанции нажми на банан, чтобы дважды пройти вдвое дальше.',null)}<p>Клубу нужны шесть рецептов для открытия кафе. Выбери город, закрой три норматива на тренировках и финишируй в гонке, чтобы получить блюдо и перейти к следующему старту.</p>
+ modal('Как играть',`${coachSays('Тренируйся, ешь и отдыхай. За каждый город я привезу тебе новое блюдо. На дистанции нажми на банан, чтобы дважды пройти вдвое дальше.',null)}<p>Клубу нужны шесть рецептов для открытия кафе. Выбери город, закрой три норматива на тренировках и финишируй в гонке, чтобы получить блюдо и перейти к следующему старту.</p>
  ${rules.map((r,j)=>`<div class="how s${j}">${icon(symbols[j],38)}<div><strong>${sports[j]}</strong><p>${r}</p></div></div>`).join('')}
  <p>Гребки и бег — клавиши 1–3 или стрелки. Ускорение — B. На велосипеде удерживай пробел. Пауза — Escape или P. Промах добавляет секунду.</p>
  <p>У обоих игроков должен быть допуск к старту. В зачёт идёт сумма времени на дистанции и штрафов. Паузы и переходы между этапами не учитываются.</p>${btn('guide','Как тренироваться','bolt','primary')}${btn('pair','Играть вдвоём','users')}`)
@@ -118,7 +119,7 @@ function menu(){
 }
 function restMenu(){
  const good=s.fuel>=30&&s.water>=25
- modal('Восстановление',`${maxSays(good?'Можно спать. Я переведу часы на завтра.':'Перед сном лучше набрать 30 сытости и 25 воды. Тогда восстановится больше сил.',null)}
+ modal('Восстановление',`${coachSays(good?'Можно спать. Я переведу часы на завтра.':'Перед сном лучше набрать 30 сытости и 25 воды. Тогда восстановится больше сил.',null)}
  <div class="diner">
  <button data-care="rest" ${s.ap?'':'disabled'}>${icon('heart',34)}<span>Отдых<small>+22 энергии · −24 усталости · 1 ход</small></span></button>
  <button data-care="joy" ${s.ap?'':'disabled'}>${icon('coffee',34)}<span>Прогулка за кофе<small>+30 настроения · +10 энергии · 1 ход</small></span></button>
@@ -159,7 +160,7 @@ function redraw(){
   const hint=fix?fix[2]+'. Нажми «'+fix[1]+'» внизу.':p.drill?'Занятие сохранено. Нажми «Продолжить» или отмени его, чтобы сменить вид спорта.':
    (focus?'До норматива не хватает '+focus+'. ':'Норматив сдан. ')+['Лови зелёный круг.','Отпусти педаль у верхней границы.','Направляй бегуна в просвет между барьерами.'][discipline]+' Банан удвоит дистанцию дважды.'
   const avatar=`<button class="smallPortrait" data-do="athlete"><span class="headShot"><i class="rider pose${a.pose}"></i></span><span>${esc(p.name)}<small>${a.label}</small></span></button>`
-  root.innerHTML=`<div class="home academy sunlight">${header()}${warning}${training(p,s,city,discipline,hard,maxSays(quote||hint),avatar,careButtons(a))}</div>`
+  root.innerHTML=`<div class="home academy sunlight">${header()}${warning}${training(p,s,city,discipline,hard,coachSays(quote||hint),avatar,careButtons(a))}</div>`
  }else if(scene==='map')choose(city,false)
 }
 let resetSpeech
@@ -196,7 +197,7 @@ function beginDrill(){
 }
 function drillPause(){
  scene='brief'
- progressFrame(`<div class="overline">Тренировка · Пауза</div><h2>${lessons[g.stage]}</h2>${maxSays(rules[g.stage]+' Банан удваивает два удачных действия за этап.',null)}<h3>${g.hits} из ${goal(g)} · ${stamp(time(g))}</h3>
+ progressFrame(`<div class="overline">Тренировка · Пауза</div><h2>${lessons[g.stage]}</h2>${coachSays(rules[g.stage]+' Банан удваивает два удачных действия за этап.',null)}<h3>${g.hits} из ${goal(g)} · ${stamp(time(g))}</h3>
  ${btn('go','Продолжить','play','primary')}${btn('exit','Сохранить и выйти','save')}${btn('drop','Отменить занятие','close')}`)
 }
 function drillEnd(){
@@ -216,10 +217,17 @@ function drillEnd(){
 }
 
 const nameBox=()=>`<label class="field">Имя в игре<input id="name" value="${esc(p.name)}" maxlength="20" autocomplete="nickname" autocapitalize="words"></label>`
-function remember(){p.name=($('name')?.value.trim()||p.name).slice(0,20);save()}
+function remember(explicit=false){
+ const name=$('name')?.value.trim()
+ if(explicit||name&&name!==p.name){
+  if(!chooseNickname(p,name)){info('Введи имя или прозвище');return false}
+  save()
+ }
+ return true
+}
 function account(){
  modal('Мой атлет',`${nameBox()}<p>Имя увидит твой соперник в новой комнате. Навыки, рецепты и крошки общие для тренировок и тура.</p>
- ${btn('rename','Сохранить','check','primary')}${btn('athlete','К атлету','user')}${btn('guide','План на день','book')}${btn('help','Как играть','help')}${btn('results','Мои гонки','cup')}${btn('pair','Комнаты для двоих','users')}
+ ${btn('rename','Сохранить','check','primary')}${p.priorNickname?btn('returnName','Вернуть прежнее имя','user'):''}${btn('athlete','К атлету','user')}${btn('guide','План на день','book')}${btn('help','Как играть','help')}${btn('results','Мои гонки','cup')}${btn('pair','Комнаты для двоих','users')}
  <p>Соло и личные рекорды хранятся в этом браузере. Чтобы вернуться в комнату, открой игру здесь же. После очистки данных браузера пропадёт доступ к сохранениям.</p><a class="classic" href="/camp/classic.html">${s.activeRace?'Продолжить прежнюю гонку':'Архивный лагерь'} · старая версия</a>`,'Профиль')
 }
 function results(){
@@ -378,7 +386,7 @@ function brief(resume=false){
  progressFrame(`<div class="overline">${resume?'Пауза':j?'Этап '+j+' пройден':'На старте'} · ${cities[city].kind}</div>
  <div class="pips">${sports.map((s,i)=>`<div class="s${i} ${i>j?'dim':''}">${icon(i<j?'check':symbols[i],32)}</div>`).join('')}</div>
  <h2>${sports[j]}</h2><h3>${distance(cities[city].legs[j])} · ${g.hits} / ${goal(g)}</h3>
- ${maxSays(rules[j]+(g.boost===0?' Нажми на банан для ускорения.':g.boost>0?' Ускорение активно.':' Банан уже съеден.'),null)}
+ ${coachSays(rules[j]+(g.boost===0?' Нажми на банан для ускорения.':g.boost>0?' Ускорение активно.':' Банан уже съеден.'),null)}
  ${resume?'':`<p class="coachLine">${j===0&&!p.best[city]?chapters[city].opening:chapters[city].lines[j]}</p>`}
  ${!resume&&j===0?`<small class="bounty">${terrain[city]}</small>`:''}
  ${g.splits.length?splits(g):''}${resume?`<div class="split">Пройдено ${percent(g)}%<b>${stamp(time(g))}</b></div>`:''}
@@ -432,7 +440,7 @@ function endRace(){
  <p>Лучшая серия ${g.max} · Штраф ${g.miss} с</p>
  ${room?peerBox()+'<p id="versus">'+compare()+'</p>':''}
  <button class="prize" data-do="menu">${food(city)}<span>${a.dish} · В меню<small>${r.reward?'+'+r.reward+' крошек'+(r.bonus?.ok?' · Пари выиграно':' · Пари проиграно'):'Посмотреть меню'}</small></span></button>
- <p>${a.ending}</p>${maxSays('После гонки теряешь 22 сытости и 16 воды. Загляни в меню. Первое блюдо из тура каждый день за мой счёт.',null)}${btn('athlete','К атлету','user')}
+ <p>${a.ending}</p>${coachSays('После гонки теряешь 22 сытости и 16 воды. Загляни в меню. Первое блюдо из тура каждый день за мой счёт.',null)}${btn('athlete','К атлету','user')}
  ${!all?btn('advance','Дальше · '+cities[next].name,'flag','primary'):btn('menu','Открыть меню клуба','meal','primary')}
  ${btn('results','Результаты','cup')}`)
 }
@@ -453,7 +461,8 @@ const acts={
  show:()=>{dialog.close();walkthrough(scene,advice(s,p,city),discipline,eligible(city,s,p)||!!p.solo[city])},
  map:()=>visit(city),close,camp:()=>camp(),goalmap:()=>visit(city),
  results,account,help,guide,diary,store:shop,menu,normInfo,story:()=>story(),
- rename:()=>{remember();dialog.close();redraw();info('Имя сохранено')},
+ rename:()=>{if(remember(true)){dialog.close();redraw();info('Имя сохранено')}},
+ returnName:()=>{if(chooseNickname(p,p.priorNickname)){save();dialog.close();redraw();info('Прежнее имя восстановлено')}},
  again:()=>modal('Начать заново?',`<p>Текущая попытка в городе ${cities[city].name} будет заменена. Рекорды и завершённые гонки останутся.</p>${btn('restart','Новая гонка','play','primary')}${btn('close','Отмена')}`),
  restart:()=>{delete p.solo[city];solo(true)},
  pair:()=>pair(),start:()=>solo(),go:()=>countdown(),exit,next:()=>choose(unlocked(p.best)),advance:()=>visit(unlocked(p.best)),

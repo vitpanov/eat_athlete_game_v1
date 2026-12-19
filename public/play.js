@@ -1,5 +1,5 @@
 import {runnerArt} from './run.js'
-import {coachPic,sprite} from './hub.js'
+import {coachName,coachPic,sprite} from './hub.js'
 import {sportsArt} from './sport.js'
 import {cities,goal,tick,tap,time,beat,target,arrival,windowMs,cueForRun,accelerate,zone,stamp,distance,sports,symbols} from './engine.js'
 const palette=['#43cbff','#ffbd42','#4df0b6']
@@ -15,7 +15,7 @@ export function runGame({root,g,icon,flag,cover,peer,tone,kit,checkpoint,pause,h
  ${peer}
  <div class="raceStats"><span id="points"></span><b id="combo"></b><span id="countLabel"></span></div>
  <div class="radar"><canvas aria-label="${help}" id="field"></canvas><div class="callout" id="call"></div></div>
- <div class="actionsLive"><div class="liveCoach">${coachPic()}<div><b>Макс</b><div id="coachWord">${signs[j]}</div></div></div>
+ <div class="actionsLive"><div class="liveCoach">${coachPic()}<div><b>${coachName}</b><div id="coachWord">${signs[j]}</div></div></div>
  <button id="sprint" aria-label="Банан · Ускорение" title="Банан · два удачных действия с двойной дистанцией (B)">${sprite(3)}<span><b id="boostTitle">Ускорение</b><small id="boostInfo">Дважды ×2</small></span></button></div>
  <div id="pads">${labels.map((s,i)=>`<button data-lane="${i}"><strong>${s}</strong><kbd>${j===1?'Пробел':i+1}</kbd></button>`).join('')}</div>
  </div></div>`

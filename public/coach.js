@@ -1,5 +1,5 @@
 import {icon} from './art.js'
-import {coachPic} from './hub.js'
+import {coachName,coachPic} from './hub.js'
 import {esc} from './club.js'
 import {rules} from './career.js'
 
@@ -39,7 +39,7 @@ export function walkthrough(scene,a,j,open){
  }
  function display(){
   el=document.querySelector(seq[k][0])
-  card.innerHTML=`${coachPic()}<div><b>Макс · ${k+1} / ${seq.length}</b><p>${esc(seq[k][1])}</p><button class="nextTip">${k===seq.length-1?'Понятно':'Дальше'}</button></div><button class="quitTip" aria-label="Закрыть подсказку">${icon('close')}</button>`
+  card.innerHTML=`${coachPic()}<div><b>${coachName} · ${k+1} / ${seq.length}</b><p>${esc(seq[k][1])}</p><button class="nextTip">${k===seq.length-1?'Понятно':'Дальше'}</button></div><button class="quitTip" aria-label="Закрыть подсказку">${icon('close')}</button>`
   card.querySelector('.nextTip').onclick=()=>{if(++k<seq.length)display();else dismiss()}
   card.querySelector('.quitTip').onclick=dismiss
   el.scrollIntoView({block:'center',behavior:'instant'})
@@ -55,4 +55,3 @@ export function walkthrough(scene,a,j,open){
  }
  display()
 }
-

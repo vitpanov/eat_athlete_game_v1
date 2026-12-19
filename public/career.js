@@ -1,6 +1,22 @@
 import {cities,symbols,qualified,ticket,unlocked,norms,fresh,finish} from './engine.js'
 import {canTrain,act,clamp,trainingPreview} from './camp/game.js'
 
+// v5 did not distinguish an automatically assigned name from a player's choice.
+// Keep the ambiguous old nickname recoverable without touching room identities.
+export function updateNickname(p,athlete){
+ if(p.nicknameChosen||p.name!=='Виталя'||athlete.welcomed)return
+ p.priorNickname=p.name
+ p.name='Батон'
+}
+export function chooseNickname(p,value){
+ const name=String(value??'').trim().slice(0,20)
+ if(!name)return false
+ p.name=name
+ p.nicknameChosen=true
+ delete p.priorNickname
+ return true
+}
+
 export const names=['Плавание','Велосипед','Бег']
 export const lessons=['Ритм гребка','Чувство темпа','Обход барьеров']
 export const rules=[

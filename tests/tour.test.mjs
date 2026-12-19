@@ -370,3 +370,39 @@ test('Paired checkpoint accepts the v4 format and preserves each athlete’s own
  assert.equal((await send(0,'poll')).me.g.boost,-1)
  db.sql.close()
 })
+
+import {updateNickname,chooseNickname} from '../public/career.js'
+import {coachSays,coachName,home} from '../public/hub.js'
+
+test('New athlete has a club nickname and Nikolai coaches the game',()=>{
+ const s=createGame(),p={...season(),name:s.name,solo:{}}
+ assert.equal(p.name,'Батон')
+ assert.equal(coachName,'Николай')
+ assert.match(coachSays('Тренировка'),/Тренер Николай/)
+ const screen=home(p,s,0,'')
+ assert.match(screen,/Батон/);assert.match(screen,/Тренер Николай/)
+ assert.doesNotMatch(screen,/Виталя|Тренер Макс/)
+})
+test('Legacy default can be restored once without losing progress or a manually chosen name',()=>{
+ const s=createGame('Виталя')
+ const p={name:s.name,solo:{0:{g:fresh(0,91)}},history:[{ms:27000}],rooms:{eight:{name:s.name}},id:'player'}
+ const before=structuredClone(p)
+ updateNickname(p,s)
+ assert.deepEqual(p,{...before,name:'Батон',priorNickname:before.name})
+ updateNickname(p,s)
+ assert.equal(p.priorNickname,before.name)
+ assert.equal(chooseNickname(p,'  '),false)
+ assert.ok(chooseNickname(p,p.priorNickname))
+ updateNickname(p,s)
+ assert.deepEqual(p,{...before,nicknameChosen:true})
+ assert.ok(chooseNickname(p,'  Лучик  '))
+ updateNickname(p,s);assert.equal(p.name,'Лучик')
+})
+test('Unrelated existing nicknames and an explicit choice in classic camp are preserved',()=>{
+ for(const name of ['Торпеда','Виталий','Батон','Виталя']){
+  const p={name},s=createGame(name)
+  s.welcomed=name==='Виталя'
+  updateNickname(p,s)
+  assert.deepEqual(p,{name})
+ }
+})
