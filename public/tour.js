@@ -1,16 +1,37 @@
-import {cities,sports,symbols,stamp,distance,fresh,unlocked,percent,time,goal,finish} from './engine.js'
-import {icon,portrait,flag,styleCity,stars,globe,positions} from './art.js'
+import {cities,sports,symbols,stamp,distance,fresh,unlocked,percent,time,goal,norms,ticket,migrateRace} from './engine.js'
+import {icon,portrait,flag,stars} from './art.js'
+import {attachGlobe} from './globe.js'
 import {runGame} from './play.js'
+import {SAVE_KEY,createGame,restoreGame,act,buy,sleep,clubChallenge} from './camp/game.js'
+import {names,chapters,rules,lessons,line,suggest,remedy,trainingCity,eligible,startDrill,settleDrill,claim,eat,challenge,terrain} from './career.js'
+import {esc,btn,mini,cover,serial,food,cost,cinema,overview,board,training,requirements,book,store,recipeText} from './club.js'
 const root=document.querySelector('#tour'),$=id=>document.getElementById(id)
-const esc=s=>String(s??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'})[c])
 const key='edible-world-tour-1'
-let problem=false,profile,old
-try{profile=JSON.parse(localStorage.getItem(key));old=JSON.parse(localStorage.getItem('tribuddy-v1'))}catch{problem=true}
-const p=profile?.v===1&&profile.best&&profile.rooms?profile:{v:1,id:crypto.randomUUID(),name:old?.name||'Батон',sound:!!old?.sound,sel:0,best:{},history:[],solo:{},rooms:{}}
+let problem=false,profile,s,globe,drilling=false,discipline=0,hard=false,quote=''
+function read(k,decode){
+ try{
+  const raw=localStorage.getItem(k)
+  if(!raw)return null
+  try{return decode(raw)}catch{localStorage.setItem(k+'-recovery',raw);return null}
+ }catch{problem=true;return null}
+}
+s=read(SAVE_KEY,restoreGame)||createGame()
+profile=read(key,raw=>{
+ const v=JSON.parse(raw)
+ if(v.v!==1||!v.best||!v.rooms||!Array.isArray(v.history)||!v.solo||typeof v.id!=='string')throw Error('save')
+ return v
+})
+const p=profile||{v:1,id:crypto.randomUUID(),name:s.name,sound:!!s.sound,sel:0,best:{},history:[],solo:{},rooms:{}}
+for(const r of [...Object.values(p.solo),...Object.values(p.rooms)])migrateRace(r.g)
+if(p.drill?.g) migrateRace(p.drill.g)
+if(p.invite&&(!cities[p.invite.city]||!/^[A-Z2-9]{8}$/.test(p.invite.code)))delete p.invite
 let city=cities[p.sel]?p.sel:0,room=null,g=null,current='',scene='map',stopPlay,session=0,lastSync=0,netError=false,waiting=false,serverDiff=0,audio
 function save(){
- try{localStorage.setItem(key,JSON.stringify(p));problem=false}catch{problem=true}
- if($('storage'))$('storage').textContent=problem?'Сохранение в браузере отключено':'Автосохранение включено'
+ try{
+  s.name=p.name;s.sound=p.sound
+  localStorage.setItem(SAVE_KEY,JSON.stringify(s))
+  localStorage.setItem(key,JSON.stringify(p));problem=false
+ }catch{problem=true}
 }
 save()
 const sky=stars(),toast=document.createElement('div'),dialog=document.createElement('dialog')
@@ -28,87 +49,145 @@ function tone(n,d=.1){
   osc.start();osc.stop(audio.currentTime+d)
  }catch{}
 }
-const btn=(id,label,sym,klass='secondary')=>`<button type="button" class="action ${klass}" data-do="${id}">${sym?icon(sym,22):''}${label}</button>`
-const mini=(id,title,sym)=>`<button type="button" title="${title}" aria-label="${title}" class="mini" data-do="${id}">${icon(sym)}</button>`
 const sound=()=>mini('sound',p.sound?'Выключить звук':'Включить звук',p.sound?'sound':'mute')
-const serial=i=>String(i+1).padStart(2,'0')
 function header(){
  return `<header class="top">
  <button class="brand" data-do="map"><img src="/favicon.svg" alt="" width="50" height="46"><span>СЪЕДОБНАЯ<br><b>АТЛЕТИКА</b></span></button>
- <nav><button class="here" data-do="map">${icon('map',20)}Карта стартов</button><button data-do="results">${icon('cup',20)}Результаты</button><a href="/camp/index.html">${icon('tent',21)}Лагерь</a></nav>
- <div class="tools">${sound()}${mini('help','Как играть','help')}<button class="avatar" data-do="account" title="Профиль" aria-label="Профиль">${portrait}</button></div>
+ <nav><button class="${scene==='map'?'here':''}" data-do="map">${icon('map',20)}Карта<span> стартов</span></button><button class="${scene==='camp'?'here':''}" data-do="camp">${icon('bolt',20)}Тренировки</button><button data-do="results">${icon('cup',20)}Результаты</button></nav>
+ <div class="tools">${sound()}${mini(scene==='camp'?'guide':'help','Как играть','help')}<button class="avatar" data-do="account" title="Профиль" aria-label="Профиль">${portrait}</button></div>
  </header>`
 }
-const cover=i=>`<div class="postcard" style="${styleCity(i)}"><div></div></div>`
 const recent=()=>Object.values(p.rooms).sort((a,b)=>b.ts-a.ts)
-function choose(i){
+function choose(i,fly=true){
  city=i;p.sel=city;save()
- const c=cities[i],max=unlocked(p.best),locks=i>max,solo=p.solo[i],best=p.best[i]
- const n=Object.keys(p.best).length
  const live=recent().find(x=>x.g.city===i&&x.g.mode!=='done'&&Date.now()-x.ts<30*86400000)
- $('mapspace').innerHTML=globe(i,p.best)
- $('overview').innerHTML=`<div class="overline"><i class="bars"></i>Старт ${serial(i)} <span>/ 06</span></div>
- <h1 class="${c.name.length>6?'long':''}">${c.name}</h1>
- <div class="country">${flag(i)} ${c.country} <i></i> ${c.kind} <i></i> ${distance(c.legs.reduce((a,b)=>a+b))}</div>
- <div class="legs">${c.legs.map((d,j)=>`<div class="sport s${j}">${icon(symbols[j],38)}<div><small>${sports[j]}</small><b>${distance(d)}</b></div></div>`).join('')}</div>
- <div class="choices">
- ${locks?btn('next','На старт · '+cities[max].name,'play','primary'):btn('start',solo?'Продолжить':best?'Повторить гонку':'Начать гонку','play','primary')}
- ${btn('pair',live?'Игра вдвоём':'Играть вдвоём','users')}
- </div>
- <div class="under">${locks?icon('lock',16)+' Сначала пройди старт «'+cities[i-1].name+'»':best?icon('cup',17)+' Лучшее время '+stamp(best.ms):icon('save',18)+`<span id="storage">${problem?'Сохранение в браузере отключено':'Автосохранение включено'}</span>`}</div>`
- $('course').innerHTML=`<div class="course-title"><h2>Мировой тур</h2><div class="rule"></div><div class="total">${icon('cup',18)}<b>${n} из 6</b> ${n===1?'старт пройден':n>=2&&n<=4?'старта пройдено':'стартов пройдено'}</div></div>
- <div class="strip">${cities.map((d,j)=>`<button class="city ${j===i?'chosen':''}" aria-pressed="${j===i}" data-city="${j}">${cover(j)}<span class="rank">${serial(j)}</span>${p.best[j]?`<i class="completed">${icon('check',16)}</i>`:j>max?`<i>${icon('lock',15)}</i>`:''}<strong>${flag(j)}${d.name}</strong>${p.solo[j]?`<em style="width:${percent(p.solo[j].g)}%"></em>`:''}</button>`).join('')}</div>`
+ $('overview').innerHTML=overview(p,s,i,live,problem)
+ $('course').innerHTML=board(p,s,i)
  const strip=document.querySelector('.strip'),card=strip.children[i]
  strip.scrollLeft=card.offsetLeft-strip.offsetLeft-(strip.clientWidth-card.clientWidth)/2
- if(zoom!==1)applyZoom()
+ globe.focus(i,fly)
 }
-let zoom=1
-function applyZoom(){
- const el=$('planet');if(!el)return
- const [x,y]=positions[city]
- el.style.transformOrigin=`${x/10}% ${y/10}%`
- el.style.transform=`scale(${zoom})`;el.style.setProperty('--inv',1/zoom)
+function clearView(){
+ dialog.close();stopPlay?.();stopPlay=null;globe?.destroy();globe=null
+ session++;room=null;g=null;current='';waiting=false;netError=false;drilling=false
+ window.scrollTo(0,0)
 }
-function map(){
- dialog.close();stopPlay?.();session++;room=null;g=null;current='';waiting=false;netError=false;zoom=1;scene='map'
- if(location.hash)history.replaceState(null,'',location.pathname)
+function map(i=city){
+ clearView();scene='map';city=i
+ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
  root.innerHTML=`<div class="home">${sky}${header()}<section class="atlas"><div id="mapspace"></div><div class="shading"></div><div id="overview"></div>
- <div class="zoom">${mini('plus','Приблизить','plus')}${mini('minus','Отдалить','minus')}${mini('reset','Общий вид','focus')}</div></section><section id="course"></section></div>`
- choose(city)
+ <div class="zoom">${mini('plus','Приблизить','plus')}${mini('minus','Отдалить','minus')}${mini('reset','Общий вид','focus')}</div><button class="spinHint" data-do="spin">${icon('rotate',20)}Вращай глобус</button></section><section id="course"></section></div>`
+ globe=attachGlobe($('mapspace'),p.best)
+ choose(city,false)
 }
 function modal(title,html,tag='Мировой тур'){
  dialog.innerHTML=`<div class="dhead">${mini('close','Закрыть','close')}<div class="overline">${tag}</div><h2>${title}</h2></div>${html}`
  if(!dialog.open)dialog.showModal()
  dialog.scrollTop=0
 }
-const rules=[
- 'Нажимай слева или справа, когда синий блок окажется в светлой зоне внизу дорожки.',
- 'Выбирай полосу со знаком молнии. К моменту проезда ворот велосипед должен быть на ней.',
- 'Нажми на колонку с пропуском в нижнем ряду. Заполни ряд до того, как он пересечёт линию.'
-]
 function help(){
- modal('Как играть',`<p>Пройди три этапа подряд, чтобы открыть следующий город. Ошибка добавляет секунду к результату. Чем меньше итоговое время, тем лучше.</p>
+ modal('Как играть',`<p>Клубу нужны шесть рецептов для открытия кафе. Выбери город, закрой три норматива на тренировках и финишируй в гонке, чтобы получить блюдо и перейти к следующему старту.</p>
  ${rules.map((r,j)=>`<div class="how s${j}">${icon(symbols[j],38)}<div><strong>${sports[j]}</strong><p>${r}</p></div></div>`).join('')}
- <p>На телефоне нажимай на дорожки или кнопки. На клавиатуре используй цифры 1–3. Пробел ставит игру на паузу.</p>
- <p>В паре у обоих одинаковая трасса. Паузы и переходы между этапами не входят в зачёт. В лагере можно растить своего атлета отдельно от тура.</p>${btn('close','Понятно','check','primary')}`)
+ <p>Гребки и бег — клавиши 1–3 или стрелки. На велосипеде удерживай пробел. Пауза — Escape или P. Промах добавляет секунду.</p>
+ <p>У обоих игроков должен быть допуск к старту. В зачёт идёт сумма времени на дистанции и штрафов. Паузы и переходы между этапами не учитываются.</p>${btn('guide','Как тренироваться','bolt','primary')}${btn('pair','Играть вдвоём','users')}`)
 }
+function guide(){
+ const c=clubChallenge(s)
+ modal('План на день',`<p>Четыре дела на игровой день. Тренировка, обед, отдых или прогулка тратят одно дело. Вода бесплатна трижды в день. Сон обновит запас дел сразу.</p><div class="split">Тренировка · ${c.name}<b>${c.done?'Готово':'+12'}</b></div><div class="split">Тренировка, паста и вода<b>${s.today.bonus?'Готово':'+20'}</b></div>
+ <p>Награды выдаются в крошках. На них покупай экипировку. За тренировку без промахов получишь +1 к навыку. На велосипеде ещё нужно уложиться в ${hard?'15,8':'10,4'} с. При усталости выше 45 прогресс замедляется.</p>
+ <p>Перед сном хорошо иметь хотя бы 30 сытости и 25 воды. За реальное время отсутствия показатели не упадут.</p>
+ ${btn('camp','К тренировкам','bolt','primary')}${btn('menu','Кафе клуба','meal')}`, 'Тренер · День '+s.day)
+}
+function normInfo(){
+ const limit=unlocked(p.best)
+ modal('Допуск · '+cities[city].name,`<p>Слева твой навык, справа минимум для старта. Нажми на дисциплину, чтобы потренироваться. Показатели растут только после занятия.</p>${requirements(s,city)}
+ <p>${city>limit?'Сначала финишируй в городе '+cities[limit].name+'. Для начала подготовим тебя к нему.':eligible(city,s,p)?'Допуск получен. Этот старт останется доступным.':'Выбирай короткие занятия или интервалы. Достаточно достичь цели в каждой из трёх дисциплин.'}</p>
+ ${btn('camp','К тренировкам','bolt','primary')}`, 'Мировой тур · '+serial(city))
+}
+function story(i=city){
+ const a=chapters[i]
+ modal(a.title,`<div class="storyphoto">${cover(i)}${food(i)}</div><p>${a.opening}</p>${p.best[i]?'<p class="gold">'+a.ending+'</p>':''}<div class="split">${a.dish}<b>${p.best[i]?'В меню':'За финиш'}</b></div>
+ ${btn('goalmap','Карта · '+cities[i].name,'map','primary')}${btn('menu','Меню клуба','meal')}`,cities[i].name+' · Глава '+serial(i))
+}
+function menu(){modal('Меню клуба',book(s,p),'Собрано '+Object.keys(p.best).length+' из 6')}
+function recipe(i){
+ const a=chapters[i],earned=!!p.best[i]
+ modal(a.dish,`<div class="recipePic">${food(i)}</div><p>${earned?a.ending:a.opening}</p>
+ <p class="gold">${recipeText(i)}</p>
+ ${earned&&!s.today.special?`<button class="action primary" data-eat="${i}">Съесть · бесплатно</button>`:earned?'<p>Ещё одна порция после сна.</p>':`<button class="action primary" data-visit="${i}">К старту · ${cities[i].name}</button>`}
+ ${btn('menu','Всё меню','meal')}`,cities[i].name)
+}
+function diary(){
+ modal('Дневник',`<p>${names.map((n,j)=>n+' · '+s.trainingCounts[symbols[j]]).join(' / ')}</p>
+ ${s.log.slice(0,25).map(x=>`<div class="entry"><div><small>День ${esc(x.day)}</small>${esc(x.text)}</div></div>`).join('')}`,'Мой атлет · '+esc(p.name))
+}
+function shop(){modal('Экипировка',store(s),cost(s.coins)+' · Крошки')}
+function camp(j){
+ const i=p.drill?.g.city??trainingCity(p,city)
+ clearView();scene='camp';city=i;p.sel=i
+ discipline=p.drill?.j??j??suggest(s,i);hard=p.drill?.intense??false
+ quote=''
+ history.replaceState(null,'',location.pathname+location.search+'#camp')
+ redraw();save()
+}
+function redraw(){
+ if(scene==='camp')root.innerHTML=`<div class="home academy">${sky}${header()}${training(p,s,city,discipline,hard,quote)}${problem?'<small class="notsaved">Сохранение отключено</small>':''}</div>`
+ else if(scene==='map')choose(city,false)
+}
+function care(id){
+ const before={...s},r=id==='sleep'?sleep(s):act(s,id)
+ if(!r.ok){info(r.message);return}
+ const diffs=['energy','fuel','water','fatigue','mood','coins'].map((k,j)=>{
+  const v=s[k]-before[k];return v?['Энергия','Сытость','Вода','Усталость','Настроение','Крошки'][j]+' '+(v>0?'+':'')+v:''
+ }).filter(Boolean)
+ quote=line(s,id);save();redraw()
+ info(diffs.join(' · ')||quote)
+}
+function beginDrill(){
+ const d=p.drill||startDrill(s,discipline,hard,city,crypto.getRandomValues(new Uint32Array(1))[0]>>>1)
+ if(!d)return
+ clearView();drilling=true;g=d.g;p.drill=d;city=g.city
+ checkpoint(false)
+ countdown(1650)
+}
+function drillPause(){
+ scene='brief'
+ progressFrame(`<div class="overline">Тренировка · Пауза</div><h2>${lessons[g.stage]}</h2><p>${rules[g.stage]}</p><h3>${g.hits} из ${goal(g)} · ${stamp(time(g))}</h3>
+ ${btn('go','Продолжить','play','primary')}${btn('exit','Сохранить и выйти','save')}${btn('drop','Отменить занятие','close')}`)
+}
+function drillEnd(){
+ const before=eligible(city,s,p),d=p.drill,j=d.j,r=settleDrill(s,d)
+ delete p.drill;save();g=null;drilling=false;camp()
+ if(!r?.ok){info(r?.message||'Занятие уже записано');return}
+ quote=r.tag;redraw()
+ const ok=eligible(city,s,p),up=!before&&ok,join=ok&&p.invite?.city===city
+ modal(up?'Допуск получен!':r.bonus?'Чистая работа!':'Готово!',`
+ <div class="gain s${j}">${icon(symbols[j],40)}${names[j]}<b>${r.from} → ${r.to}</b></div>
+ <div class="split">${stamp(d.g.splits[0])} · Ошибок ${d.g.miss}<b>+${r.coins} крошек</b></div>
+ <p>${r.tag}</p>
+ ${r.bonus&&r.to<100?'<small class="extraPoint">+1 за технику уже в результате</small>':''}
+ <p>${up?'Открыт старт «'+cities[city].name+'». '+chapters[city].opening:ok?'Можно выходить на старт.':'Дальше · '+names[discipline]+' · '+s.skills[symbols[discipline]]+' из '+norms[city][discipline]}</p>
+ ${join?btn('invite','Войти к другу','users','primary'):ok?btn('goalmap','На старт · '+cities[city].name,'flag','primary'):btn('close','Следующее занятие','bolt','primary')}
+ ${ok?btn('close','В лагерь','tent'):btn('goalmap','Карта стартов','map')}`,(d.intense?'Интервалы':'Легко')+' · День '+s.day)
+}
+
 const nameBox=()=>`<label class="field">Имя в игре<input id="name" value="${esc(p.name)}" maxlength="20" autocomplete="nickname" autocapitalize="words"></label>`
 function remember(){p.name=($('name')?.value.trim()||p.name).slice(0,20);save()}
 function account(){
- modal('Мой атлет',`${nameBox()}<p>Имя увидит твой соперник в новой комнате. Прогресс тура и тренировки в лагере сохраняются отдельно.</p>
+ modal('Мой атлет',`${nameBox()}<p>Имя увидит твой соперник в новой комнате. Навыки, рецепты и крошки общие для тренировок и тура.</p>
  ${btn('rename','Сохранить','check','primary')}${btn('results','Мои гонки','cup')}${btn('pair','Комнаты для двоих','users')}
- <p>Соло и личные рекорды хранятся в этом браузере. Чтобы вернуться в комнату, открой игру здесь же. После очистки данных браузера пропадёт доступ к сохранениям.</p>`,'Профиль')
+ <p>Соло и личные рекорды хранятся в этом браузере. Чтобы вернуться в комнату, открой игру здесь же. После очистки данных браузера пропадёт доступ к сохранениям.</p><a class="classic" href="/camp/classic.html">${s.activeRace?'Продолжить прежнюю гонку':'Архивный лагерь'} · старая версия</a>`,'Профиль')
 }
 function results(){
  const pending=Object.values(p.solo)
  const runs=p.history.map((r,i)=>`<button class="entry" data-record="${i}">${flag(r.city)}<div>${cities[r.city].name}<small>${new Date(r.date).toLocaleDateString('ru-RU')} · ${r.room?'Вдвоём':'Соло'}</small></div><b>${stamp(r.ms)}</b></button>`).join('')
- modal('Мои гонки',`${pending.length?'<h3>Продолжить</h3>':''}${pending.map(({g})=>`<button class="entry" data-solo="${g.city}">${flag(g.city)}<div>${cities[g.city].name}<small>${sports[g.stage]}</small></div><b>${percent(g)}%</b></button>`).join('')}
+ modal('Мои гонки',`${p.drill?btn('camp','Сохранённая тренировка','bolt'):''}${p.invite?btn('invite','Приглашение · '+cities[p.invite.city].name,'users'):''}${pending.length?'<h3>Продолжить</h3>':''}${pending.map(({g})=>`<button class="entry" data-solo="${g.city}">${flag(g.city)}<div>${cities[g.city].name}<small>${sports[g.stage]}</small></div><b>${percent(g)}%</b></button>`).join('')}
  ${roomList()}<h3>Финиши</h3>${runs||'<p>Здесь появятся время трёх этапов, очки и лучшие результаты. Заверши первую гонку в Москве.</p>'}
  ${btn('map','Карта стартов','map','primary')}`,`${Object.keys(p.best).length} из 6 городов`)
 }
 function roomList(){
  const list=recent().filter(x=>Date.now()-x.ts<30*86400000)
- return list.length?`<h3>Парные гонки</h3>${list.slice(0,12).map(x=>`<button class="entry" data-room="${x.code}">${icon('users')}<div>${cities[x.g.city].name}<small>${x.code} · ${x.g.mode==='done'?'Финиш':percent(x.g)+'%'}</small></div><b>Открыть</b></button>`).join('')}`:''
+ return list.length?`<h3>Парные гонки</h3>${list.slice(0,12).map(x=>`<button class="entry" data-room="${esc(x.code)}">${icon('users')}<div>${cities[x.g.city].name}<small>${esc(x.code)} · ${x.g.mode==='done'?'Финиш':percent(x.g)+'%'}</small></div><b>Открыть</b></button>`).join('')}`:''
 }
 function record(i){
  const r=p.history[i]
@@ -116,12 +195,14 @@ function record(i){
 }
 function splits(x){return x.splits.map((v,j)=>`<div class="split s${j}">${icon(symbols[j],30)}${sports[j]}<b>${stamp(v)}</b></div>`).join('')}
 function pair(code=''){
- const max=unlocked(p.best)
+ const can=eligible(city,s,p)
  const pending=recent().find(x=>x.g.city===city&&x.g.mode!=='done'&&Date.now()-x.ts<30*86400000)
- const resume=(!code&&pending)?`<button class="action primary" data-room="${pending.code}">${icon('play')}Вернуться · ${pending.code}</button>`:''
+ const resume=(!code&&pending)?`<button class="action primary" data-room="${esc(pending.code)}">${icon('play')}Вернуться · ${esc(pending.code)}</button>`:''
  modal(code?'Приглашение':'Играть вдвоём',`${resume}${nameBox()}
- ${code?'':`<p>Создай комнату для старта «${cities[Math.min(city,max)].name}» и отправь ссылку другу. Гонка начнётся, когда оба будут готовы.</p>${btn('create','Создать комнату','users','primary')}`}
+ ${code&&p.invite?.code===code?'<p>'+cities[p.invite.city].name+' · Сохранённое приглашение</p>':''}
+ ${code?'':!can?`<p>Для гонки вдвоём у каждого должен быть допуск к старту «${cities[city].name}». Набери форму или вернись в свою комнату.</p>${btn('camp','К тренировкам','bolt','primary')}`:`<p>Создай комнату для старта «${cities[city].name}» и отправь ссылку другу. Гонка начнётся, когда оба будут готовы.</p>${btn('create','Создать комнату','users','primary')}`}
  <label class="field">Код приглашения<input id="code" value="${esc(code)}" placeholder="8 символов" autocapitalize="characters" maxlength="9" spellcheck="false" autocomplete="off"></label>${btn('join','Подключиться','play',code?'primary':'secondary')}
+ ${code&&p.invite?.code===code?btn('forget','Убрать приглашение','close'):''}
  <p>Возвращайся в том же браузере. Комната хранится 30 дней с последней записи.</p>${roomList()}`,'Два игрока')
 }
 async function request(op,extra={}){
@@ -129,6 +210,7 @@ async function request(op,extra={}){
  try{r=await fetch('/api/race',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:p.id,name:p.name,op,...extra}),signal:AbortSignal.timeout(9000)})}
  catch{throw Error('Нет связи с игрой. Попробуй ещё раз.')}
  let data=await r.json().catch(()=>null)
+ if(r.status===409&&cities[data?.city])throw Object.assign(Error(data.error),{need:data.city})
  if(!r.ok||!data?.code)throw Error(data?.error||'Комната временно недоступна')
  return data
 }
@@ -140,13 +222,13 @@ async function connect(op,code){
  const actions=[...dialog.querySelectorAll('button.action,button.entry')]
  actions.forEach(x=>x.disabled=true)
  try{
-  const result=await request(op,{code,city:Math.min(city,unlocked(p.best))})
+  const result=await request(op,{code,city,ticket:ticket(s,p)})
   if(ref!==session)return
-  dialog.close();if(location.hash)history.replaceState(null,'',location.pathname)
+  dialog.close();globe?.destroy();globe=null;drilling=false;if(p.invite?.code===result.code)delete p.invite;if(location.hash)history.replaceState(null,'',location.pathname+location.search)
   room=result;city=result.city;p.sel=city
   const local=p.rooms[room.code]
   g=local&&local.g.rev>room.me.g.rev&&room.me.g.mode!=='done'?local.g:structuredClone(room.me.g)
-  current='pair-'+room.code;serverDiff=room.now-Date.now()
+  migrateRace(g);current='pair-'+room.code;serverDiff=room.now-Date.now()
   if(!room.start||room.start>room.now)lobby()
   else if(g.stage===3)endRace()
   else if(g.mode==='brief')brief()
@@ -154,7 +236,13 @@ async function connect(op,code){
   checkpoint(false)
   const loop=async()=>{if(ref!==session)return;if(!document.hidden)await updateRoom();if(ref===session&&!(room?.peer?.g.stage===3&&room?.me?.g.stage===3))setTimeout(loop,scene==='finish'?2800:1200)}
   setTimeout(loop,500)
- }catch(e){if(ref===session){info(e.message);if(room&&!dialog.open)map()}}
+ }catch(e){
+  if(ref===session&&e.need!=null){
+   p.invite={city:e.need,code};save()
+   modal('Нужен допуск',`<p>Друг зовёт на старт «${cities[e.need].name}». Код сохранён. Второе место пока свободно. ${e.need>unlocked(p.best)?'Первым делом пройди старт «'+cities[unlocked(p.best)].name+'».':''}</p>
+   ${requirements(s,e.need)}${btn('prepare','Подготовиться','bolt','primary')}${btn('forget','Убрать приглашение','close')}`,'Игра вдвоём')
+  }else if(ref===session){info(e.message);if(room&&!dialog.open)map()}
+ }
  finally{if(ref===session)waiting=false;actions.forEach(x=>x.disabled=false)}
 }
 let serialRequest=0
@@ -183,7 +271,9 @@ async function share(){
  if(navigator.share){try{await navigator.share({title:'Съедобная атлетика',text:'Сыграем в триатлон? '+cities[city].name+' · '+room.code,url:inviteURL()});return}catch(e){if(e.name==='AbortError')return}}
  await copyInvite()
 }
-function solo(){
+function solo(restart=false){
+ if(!restart&&!p.solo[city]&&!eligible(city,s,p)){normInfo();return}
+ globe?.destroy();globe=null;drilling=false
  dialog.close();session++;room=null;scene='brief'
  const value=p.solo[city]||{g:fresh(city,crypto.getRandomValues(new Uint32Array(1))[0]>>>1),id:crypto.randomUUID()}
  g=value.g;current=value.id
@@ -194,6 +284,7 @@ function solo(){
 function checkpoint(push=true){
  if(!g)return
  g.clock=Math.round(g.clock);g.rev++
+ if(drilling){save();return}
  if(room)p.rooms[room.code]={g,code:room.code,ts:Date.now()}
  else if(g.mode!=='done')p.solo[city]={g,id:current}
  else delete p.solo[city]
@@ -201,9 +292,9 @@ function checkpoint(push=true){
  if(push&&room&&g.mode!=='play')updateRoom()
 }
 function progressFrame(inner){
- stopPlay?.()
+ stopPlay?.();window.scrollTo(0,0)
  root.innerHTML=`<div class="stagePage">${sky}<div class="horizon">${cover(city)}</div>
- <div class="gamebar"><button data-do="exit" class="homebtn">${icon('map',19)} Карта</button><strong>${flag(city)} ${cities[city].name}</strong>${sound()}</div>
+ <div class="gamebar"><button data-do="exit" class="homebtn">${icon(drilling?'tent':'map',19)} ${drilling?'Лагерь':'Карта'}</button><strong>${flag(city)} ${cities[city].name}</strong>${sound()}</div>
  <section class="stageBox">${inner}</section></div>`
  displayPeer()
 }
@@ -217,6 +308,12 @@ function displayPeer(){
  const q=other.g
  el.innerHTML=`${icon('users',17)}<b>${esc(other.name)}</b> <span>${q.stage===3?'Финиш':q.mode==='pause'?'Пауза':sports[q.stage]} · ${percent(q)}%</span><strong>${stamp(time(q))}</strong>`
 }
+function pact(){
+ const a=challenge(p,g,current)
+ return `<div class="pact"><small>Пари с тренером · выбери бонус</small><div class="intensity">
+ <button data-pact="precision" aria-pressed="${!a.streak}">До ${a.limit} ошибок <span>+20</span></button>
+ <button data-pact="streak" aria-pressed="${a.streak}">Серия ×${a.min} <span>+35</span></button></div></div>`
+}
 function lobby(){
  scene='lobby'
  const r=room
@@ -224,26 +321,31 @@ function lobby(){
  progressFrame(`<div class="overline">Парная гонка</div><h2>Комната на двоих</h2>
  <div class="code">${r.code}</div>
  <div class="players">${[r.me,r.peer].map((x,i)=>`<div>${i?icon('user',26):portrait}<b>${x?esc(x.name):'Друг'}</b><small>${!x?'Ждём входа':(i?r.otherReady:r.ready)?'Готов':'В комнате'}</small></div>`).join('')}</div>
- ${r.peer?`<p>Начнём с плавания. Лови синие блоки в светлой зоне, нажимая слева или справа. Оба готовы? Стартуем!</p>${r.ready?'<p class="gold">Ждём готовности соперника…</p>':btn('ready','Я готов','check','primary')}`:
+ ${!r.ready?pact():''}
+ ${r.peer?`<p>Начнём с плавания. ${rules[0]}</p>${r.ready?'<p class="gold">Ждём готовности соперника…</p>':btn('ready','Я готов','check','primary')}`:
  `<p>Отправь другу ссылку или код комнаты. Откройте игру на разных устройствах.</p>
  <input id="invitelink" aria-label="Ссылка на комнату" readonly value="${inviteURL()}">
  ${btn('copy','Скопировать ссылку','copy','primary')}${btn('share','Поделиться','share')}`}`)
 }
 function brief(resume=false){
+ if(drilling){drillPause();return}
  scene='brief'
  const j=g.stage
  progressFrame(`<div class="overline">${resume?'Пауза':j?'Этап '+j+' пройден':'На старте'} · ${cities[city].kind}</div>
  <div class="pips">${sports.map((s,i)=>`<div class="s${i} ${i>j?'dim':''}">${icon(i<j?'check':symbols[i],32)}</div>`).join('')}</div>
  <h2>${sports[j]}</h2><h3>${distance(cities[city].legs[j])} · ${g.hits} / ${goal(g)}</h3>
- <p>${rules[j]}</p>
+ <p class="playRule">${rules[j]}</p>
+ ${resume?'':`<p class="coachLine">${j===0&&!p.best[city]?chapters[city].opening:chapters[city].lines[j]}</p>`}
+ ${!resume&&j===0?`<small class="bounty">${terrain[city]}</small>`:''}
  ${g.splits.length?splits(g):''}${resume?`<div class="split">Пройдено ${percent(g)}%<b>${stamp(time(g))}</b></div>`:''}
+ ${!resume&&j===0&&!room?pact():''}
  ${peerBox()}${btn('go',resume?'Продолжить':['Начать заплыв','Сесть на велосипед','Начать бег'][j],'play','primary')}
  ${btn('exit',problem?'На карту':'Сохранить и выйти','map')}${!room&&(resume||j>0)?'<button class="replay" data-do="again">Начать гонку заново</button>':''}`)
 }
 function countdown(ms=2400){
  scene='countdown'
  const ref=session,until=performance.now()+ms
- progressFrame(`<div class="overline">${sports[g.stage]} · ${distance(cities[city].legs[g.stage])}</div><div class="number" id="count"></div><p>${rules[g.stage]}</p>`)
+ progressFrame(`<div class="overline">${sports[g.stage]} · ${drilling?'Тренировка':distance(cities[city].legs[g.stage])}</div><div class="number" id="count"></div><p>${rules[g.stage]}</p>`)
  let prev=0
  function count(){
   if(ref!==session||scene!=='countdown')return
@@ -255,10 +357,11 @@ function countdown(ms=2400){
  count()
 }
 function go(){
- scene='race';g.mode='play';tone(880,.3)
- stopPlay=runGame({root,g,icon,flag,cover,peer:peerBox(),tone,checkpoint,pause,help:rules[g.stage],onEnd:()=>{
+ window.scrollTo(0,0);scene='race';g.mode='play';tone(880,.3)
+ stopPlay=runGame({root,g,icon,flag,cover,kit:s.kit,peer:peerBox(),tone,checkpoint,pause,help:rules[g.stage],onEnd:()=>{
   tone(1040,.4)
-  if(g.stage===3)endRace()
+  if(drilling)drillEnd()
+  else if(g.stage===3)endRace()
   else{checkpoint();brief()}
  }})
  displayPeer()
@@ -274,50 +377,87 @@ function compare(){
  return (stamp(time(g))===stamp(time(q))?'Ничья':time(g)<time(q)?'Ты выиграл гонку!':'Победил соперник')+' · '+esc(room.peer.name)+' '+stamp(time(q))
 }
 function endRace(){
- scene='finish';finish(p,g,current,room?.code,Date.now());checkpoint()
- const next=unlocked(p.best)
- progressFrame(`<div class="overline">${cities[city].theme}</div><h2>Финиш!</h2>
+ scene='finish'
+ const r=claim(s,p,g,current,room?.code,Date.now())
+ if(p.pacts)delete p.pacts[current]
+ checkpoint()
+ const next=unlocked(p.best),a=chapters[city],all=Object.keys(p.best).length===6
+ progressFrame(`<div class="overline">${a.title}</div><h2>${all?'Кафе открыто!':'Финиш!'}</h2>
  <div class="result-time">${stamp(time(g))}</div>
  <h3>${p.best[city]?.id===current?'Личный рекорд · ':''}${g.score} очков</h3>${splits(g)}
  <p>Лучшая серия ${g.max} · Штраф ${g.miss} с</p>
- ${room?peerBox()+`<p id="versus">${compare()}</p>`:''}
- ${next>city?btn('advance','Дальше · '+cities[city+1].name,'flag','primary'):btn('map','Карта стартов','map','primary')}
+ ${room?peerBox()+'<p id="versus">'+compare()+'</p>':''}
+ <button class="prize" data-do="menu">${food(city)}<span>${a.dish} · В меню<small>${r.reward?'+'+r.reward+' крошек'+(r.bonus?.ok?' · Пари выиграно':' · Пари проиграно'):'Посмотреть меню'}</small></span></button>
+ <p>${a.ending}</p>
+ ${!all?btn('advance','Дальше · '+cities[next].name,'flag','primary'):btn('menu','Открыть меню клуба','meal','primary')}
  ${btn('results','Результаты','cup')}`)
 }
 function exit(){
  if(scene==='race')pause()
  if(g&&g.mode!=='done'&&scene!=='lobby')checkpoint()
- map()
+ if(drilling)camp()
+ else map()
 }
+function close(){
+ dialog.close()
+ if(scene==='map'||scene==='camp'){session++;waiting=false}
+ if(location.hash.startsWith('#join'))history.replaceState(null,'',location.pathname+location.search)
+}
+function visit(i){if(scene==='race')pause();map(i)}
 const acts={
- map:exit,close:()=>{dialog.close();if(scene==='map'){session++;waiting=false}if(location.hash)history.replaceState(null,'',location.pathname)},
- results,account,help,rename:()=>{remember();dialog.close();info('Имя сохранено')},
+ map:()=>visit(city),close,camp:()=>camp(),goalmap:()=>visit(city),
+ results,account,help,guide,diary,store:shop,menu,normInfo,story:()=>story(),
+ rename:()=>{remember();dialog.close();redraw();info('Имя сохранено')},
  again:()=>modal('Начать заново?',`<p>Текущая попытка в городе ${cities[city].name} будет заменена. Рекорды и завершённые гонки останутся.</p>${btn('restart','Новая гонка','play','primary')}${btn('close','Отмена')}`),
- restart:()=>{delete p.solo[city];solo()},
- pair:()=>pair(),start:solo,go:()=>countdown(),exit,next:()=>choose(unlocked(p.best)),advance:()=>{city++;exit()},
+ restart:()=>{delete p.solo[city];solo(true)},
+ pair:()=>pair(),start:()=>solo(),go:()=>countdown(),exit,next:()=>choose(unlocked(p.best)),advance:()=>visit(unlocked(p.best)),
  sound:()=>{p.sound=!p.sound;save();document.querySelectorAll('[data-do="sound"]').forEach(el=>el.outerHTML=sound());tone(720);info(p.sound?'Звук включён':'Звук выключен')},
- plus:()=>{zoom=Math.min(1.7,zoom+.2);applyZoom()},minus:()=>{zoom=Math.max(.72,zoom-.2);applyZoom()},reset:()=>{zoom=1;applyZoom()},
+ plus:()=>globe.scale(.25),minus:()=>globe.scale(-.25),reset:()=>globe.reset(),spin:()=>globe.focus(city),
  create:()=>connect('create'),join:()=>connect('join',$('code').value.trim().toUpperCase().replace(/\s/g,'')),
- backpair:()=>connect('poll',recent().find(x=>x.g.city===city&&x.g.mode!=='done').code),
- ready:()=>updateRoom('ready'),copy:copyInvite,share,pause
+ invite:()=>{if(p.invite)pair(p.invite.code)},
+ forget:()=>{delete p.invite;save();redraw();close()},
+ prepare:()=>{city=p.invite?.city??city;camp()},
+ ready:()=>updateRoom('ready'),copy:copyInvite,share,pause,
+ drill:beginDrill,easy:()=>{hard=false;redraw()},intense:()=>{hard=true;redraw()},
+ fix:()=>{const r=remedy(s,discipline,hard);if(r)care(r[0]);else beginDrill()},
+ dessert:()=>{dialog.close();care('dessert')},uniform:()=>{s.kit='mint';save();shop()},
+ drop:()=>modal('Отменить занятие?',`<p>Очки и дела не спишутся. Прогресс этого упражнения обнулится.</p>${btn('discard','Отменить занятие','close','primary')}${btn('close','Оставить','save')}`),
+ discard:()=>{delete p.drill;save();camp()}
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('button')
  if(!b||b.disabled)return
- if(b.dataset.do!=='sound')tone(520,.045)
- if(b.dataset.city!=null)choose(+b.dataset.city)
- else if(b.dataset.solo!=null){city=+b.dataset.solo;solo()}
- else if(b.dataset.record!=null)record(+b.dataset.record)
- else if(b.dataset.room)connect('poll',b.dataset.room)
- else acts[b.dataset.do]?.()
+ if(b.dataset.do!=='sound'&&!('lane' in b.dataset))tone(520,.045)
+ const a=b.dataset
+ if(a.city!=null)choose(+a.city)
+ else if(a.train!=null){
+  if(p.drill&&p.drill.j!==+a.train){info('Сначала закончи или отмени сохранённую тренировку');return}
+  if(scene==='camp'){dialog.close();discipline=+a.train;quote='';redraw()}
+  else camp(+a.train)
+ }
+ else if(a.pact){
+  p.pacts??={};p.pacts[current]=a.pact;save()
+  b.parentElement.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',el===b?'true':'false'))
+ }
+ else if(a.care)care(a.care)
+ else if(a.recipe!=null)recipe(+a.recipe)
+ else if(a.visit!=null)visit(+a.visit)
+ else if(a.eat!=null){if(eat(s,p,+a.eat)){save();redraw();dialog.close();info('От шефа · '+chapters[+a.eat].dish)}}
+ else if(a.buy){const r=buy(s,a.buy);if(r.ok){save();redraw();shop()}info(r.message)}
+ else if(a.solo!=null){city=+a.solo;solo()}
+ else if(a.record!=null)record(+a.record)
+ else if(a.room)connect('poll',a.room)
+ else acts[a.do]?.()
 })
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 window.addEventListener('pagehide',pause)
 function invite(){
  const match=location.hash.match(/^#join=([A-Z2-9]{8})$/i)
- if(match){if(scene!=='map')exit();pair(match[1].toUpperCase())}
+ if(match){if(scene!=='map')visit(city);pair(match[1].toUpperCase())}
+ else if(location.hash==='#camp'&&scene!=='camp')camp()
 }
 const initial=location.hash
 window.addEventListener('hashchange',invite)
-dialog.addEventListener('cancel',()=>{if(scene==='map'){session++;waiting=false}})
-map();if(initial){history.replaceState(null,'',initial);invite()}
+dialog.addEventListener('cancel',()=>{if(scene==='map'||scene==='camp'){session++;waiting=false}})
+if(initial==='#camp')camp()
+else{map();if(initial){history.replaceState(null,'',initial);invite()}}

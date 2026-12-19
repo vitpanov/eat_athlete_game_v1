@@ -261,3 +261,332 @@ h1{letter-spacing:-.018em;-webkit-text-stroke:.025em}
 
 .replay{display:block;color:#a8bedc;text-decoration:underline;margin:20px auto 0;font-size:14px}.stageBox .peer{font-size:13px}
 @media(max-width:820px){.pin.p1 span,.pin.p1.active span{left:36%}.pin.p0 span{left:59%;transform:translateX(-50%)}}
+/* Career • training base and world map */
+nav button>span{margin-left:-.32em}
+nav button:first-child{gap:7px}
+.planet{transition:none;touch-action:none;user-select:none;-webkit-user-select:none}
+.sphere{overflow:hidden;background:#021530}
+.sphere:after{content:'';position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 4px 2px #99ffff,inset 0 0 14px 5px #0095ff,inset 0 0 44px 7px #0061ff9e}
+.sphere canvas{width:100%;height:100%;display:block}
+.still .sphere{background:url('/earth.webp') center/cover}
+.routes{filter:drop-shadow(0 0 4px #ff8b1655)}
+.routes path{filter:drop-shadow(0 0 3px #ffd3558c)}
+#mapspace{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;outline-offset:-4px}
+#mapspace:active{cursor:grabbing}
+.spinHint{position:absolute;display:flex;align-items:center;gap:7px;bottom:3.5%;left:66%;transform:translateX(-50%);background:#031226a6;color:#c5e0ff;font-size:13px;border:1px solid #99cbff38;border-radius:30px;padding:7px 14px}
+#overview{pointer-events:none;margin-block:clamp(20px,3.8vh,45px);width:clamp(342px,30vw,508px);z-index:3}
+#overview button{pointer-events:auto}
+#overview .choices{width:100%;display:flex;gap:10px}
+#overview .choices .action{margin:0;gap:8px;font-size:clamp(15px,1.08vw,19px);padding:8px;min-height:clamp(49px,6svh,66px);max-width:unset}
+#overview .choices .primary{flex:1}
+#overview .choices .secondary{width:auto;min-width:32%}
+#overview .legs{margin:clamp(18px,3svh,32px) 0}
+#overview .sport small{font-size:clamp(13px,1vw,17px)}
+#overview h1{font-size:clamp(60px,min(6vw,9.5vh),119px);margin:10px 0}
+#overview h1.long{font-size:clamp(46px,min(4.5vw,7.1vh),89px)}
+.gate{width:100%;border-top:1px solid var(--line);margin-bottom:20px;padding-top:15px;pointer-events:auto}
+.gateTop,.gateTop>*,.norm>span,.norm>div,.storyline,.goalTitle,.goalTitle>*,.trainingHead,.baseTools,.baseTools>*,.athleteLine,.athleteLine button,.costline,.costline span,.care,.care button,.vital,.extras,.extras button,.chips,.loadline,.intensity,.gain,.pending,.prize,.recipe small,.timeGoal{display:flex;align-items:center}
+.gateTop,.goalTitle,.trainingHead,.athleteLine,.costline,.loadline{justify-content:space-between}
+.gateTop{font-size:14px;color:#c7d7ed;gap:5px}
+.gateTop b{color:#fff;font-weight:600;gap:7px}
+.gateTop button{gap:6px;color:#b5cbe6}
+.gateTop button:hover,.storyline:hover,.total:hover,.baseTools button:hover,.extras button:hover,.loadline button,.goalTitle button:hover{color:var(--gold)}
+.norms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:100%;margin-top:11px}
+.norm{text-align:left;padding:5px 0}
+.norm>span{gap:5px;font:600 14px Tour,Arial;color:var(--accent)}
+.norm>div{color:var(--muted);gap:4px;font-size:14px;margin:6px 0 7px}
+.norm b{color:#fff;font:700 19px Tour,Arial}
+.norm>div svg{margin-left:3px;color:var(--green)}
+.norm>i,.vital>i{background:#ffffff20;height:5px;display:block;border-radius:5px;overflow:hidden}
+.norm>i i,.vital>i i{display:block;height:100%;background:var(--accent);border-radius:5px}
+.norm:hover>span{color:white}
+.gate .norm{padding:1px 0}
+.gate .norm>span{display:none}
+.gate .norm>div{margin:0 0 8px}
+.gate .norm>div:before{content:'';height:9px;width:9px;border-radius:50%;background:var(--accent);margin-right:4px}
+.gate .norm:nth-child(2){margin-inline:2px}
+.gate .norm b{font-size:17px}
+.gate .norm>div span:before{content:''}
+.dish{display:inline-block;width:52px;aspect-ratio:1;flex-shrink:0;background:url('/menu.webp') calc(var(--col)*50%) calc(var(--row)*100%)/300% 200% no-repeat;mix-blend-mode:screen}
+.storyline{margin:9px auto 0;gap:8px;color:#ccdef4;font-size:15px}
+.storyline .dish{width:38px}
+.storyline svg{color:#90a8c9;margin-left:3px}
+.city i.available{color:var(--gold)}
+.notsaved{color:#ffaaa0;text-align:center;padding:5px}
+.academy{background:radial-gradient(ellipse at 38% 30%,#103564 0,transparent 58%),linear-gradient(112deg,#061227,#020914 38%,#020b1a)}
+.academy .stars{opacity:.55}
+.base{max-width:1420px;width:100%;margin:auto;padding:clamp(26px,4svh,60px) var(--padding) max(env(safe-area-inset-bottom),34px)}
+.trainingHead{margin-bottom:22px}
+.trainingHead h1{font-size:clamp(36px,3.7vw,68px);margin:8px 0 0}
+.baseTools{gap:15px}
+.baseTools button{gap:12px;min-height:46px;font:650 15px Tour,Arial;border:1px solid #b2d8ff3b;background:#0e2039c2;padding:8px 16px;border-radius:13px}
+.chips{display:inline-flex;font:700 16px Tour,Arial;color:var(--gold);gap:5px}
+.deck{display:grid;grid-template-columns:minmax(0,1.66fr) minmax(325px,1fr);gap:clamp(18px,2vw,32px)}
+.lesson,.athlete{border-radius:23px;border:1px solid #a6cef83b;background:linear-gradient(120deg,#102440f7,#081629f7);box-shadow:0 15px 48px #0208184d;overflow:hidden}
+.lesson{display:flex;flex-direction:column}
+.film,.storyphoto{position:relative;isolation:isolate;overflow:hidden}
+.film{min-height:clamp(173px,24svh,285px);flex:1;display:flex;align-items:center;border-bottom:1px solid #92bdee38}
+.cinema{position:absolute;inset:0;container-type:size;z-index:-1;overflow:hidden;display:grid;place-items:center}
+.cinema>div{position:absolute;width:max(100cqw,454cqh);aspect-ratio:4.54;background:url('/training.webp') 0 calc(var(--discipline)*50%)/100% 301.5% no-repeat;right:min(0px,(100cqw - 454cqh)*.71)}
+.cinema:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#021125ee,#03152daa 40%,transparent 75%),linear-gradient(transparent 62%,#06182a66)}
+.filmContent{padding:clamp(20px,2.1vw,34px);max-width:60%;text-shadow:0 1px 10px #021026}
+.film .overline{color:var(--accent);font-weight:800}
+.film h2{font:900 clamp(27px,2.54vw,46px)/1.07 Tour,Arial;transform:skew(-9deg);margin:8px 0 11px;letter-spacing:-.03em}
+.filmContent p{line-height:1.45;color:#eef6ff;font-size:16px}
+.workbody,.athlete{padding:clamp(20px,2vw,32px)}
+.goalTitle b{font:750 18px Tour,Arial;gap:9px}
+.goalTitle button{gap:6px;font-size:15px;color:#afc7e4;padding:4px}
+.goalTitle .cleared,.extraPoint{color:var(--green)}
+.workbody .norms{margin:17px 0;gap:9px}
+.workbody .norm{border:1px solid #7ca2ce40;border-radius:13px;padding:12px 14px 15px;background:#01102561}
+.workbody .norm.picked{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,#061629);box-shadow:inset 0 0 18px color-mix(in srgb,var(--accent) 8%,transparent)}
+.workbody .norm>div{margin:6px 0 10px}
+.workbody .norm b{font-size:23px}
+.intensity,.loadline{border-radius:12px;border:1px solid var(--line);padding:4px;background:#020b1b8c;font:650 15px Tour,Arial}
+.loadline{padding:12px 15px;font-size:14px;gap:6px}
+.intensity button{flex:1;padding:10px 4px;border-radius:9px;color:#adc2de}
+.intensity button[aria-pressed=true]{background:#263e60;color:#fff;box-shadow:0 1px 5px #00102d}
+.intensity span{color:var(--green);margin-left:5px}
+.costline{min-height:47px;font-size:14px;color:#c2d4eb}
+.costline b{color:#ffcd6b}
+.costline svg{margin:0 3px 0 10px}
+.athlete{display:flex;flex-direction:column;justify-content:space-between;gap:20px;background:linear-gradient(140deg,#122740ee,#061225f5)}
+.athleteLine button:first-child{font:800 21px Tour,Arial;gap:15px;letter-spacing:-.02em;text-align:left;overflow-wrap:anywhere;min-width:0}
+.athleteLine button:last-child{padding:6px;color:var(--muted)}
+.athleteLine button:first-child svg{width:56px;height:56px;border-radius:50%;border:1px solid #b1dbff4d}
+.athleteLine small{display:block;color:#aabed9;font:500 14px Arial;margin-top:3px}
+.vitals{display:grid;gap:12px}
+.vital{--accent:#ffcb50;gap:7px;font-size:15px;color:#d9e8fc}
+.vital.fuel{--accent:#52ecad}.vital.water{--accent:#4ec9ff}.vital.fatigue{--accent:#ff8885}.vital.mood{--accent:#c5a6ff}
+.vital svg{color:var(--accent)}
+.vital b{min-width:28px;text-align:right;font:700 15px Tour,Arial}
+.vital>i{margin-left:auto;width:48%;height:6px}
+.care{gap:7px}
+.care button{flex-direction:column;gap:6px;font:650 14px Tour,Arial;flex:1;color:#e3efff;border:1px solid #9dbfff36;border-radius:12px;padding:13px 3px;background:#172e4a}
+.care button:hover{background:#22416b}
+.care button:nth-child(1) svg{color:#ffca55}.care button:nth-child(2) svg{color:#5fcfff}.care button:nth-child(3) svg{color:#4ae4bb}.care button:nth-child(4) svg{color:#c3a6ff}
+.extras{justify-content:space-between}
+.extras button{gap:6px;font-size:14px;color:#d1e0f6;min-height:38px}
+.extras .dish{width:33px}
+.extras svg,.gateTop b svg,.bounty{color:var(--gold)}
+.coach{padding:15px 16px;border-radius:13px;background:#071321b3;border-left:3px solid var(--gold);font-size:15px;line-height:1.45}
+.coach span{color:var(--gold);font:700 14px Tour,Arial}
+.coach p{margin-top:6px;color:#e2ebfb}
+.pending{color:var(--gold);gap:8px}
+.panel .entry{cursor:pointer}
+.panel .entry:disabled{cursor:default}
+.classic{display:block;text-align:center;color:#95bbdf;font-size:14px;padding-block:6px}
+.entry div,.panel .overline{overflow-wrap:anywhere}
+.panel .overline{padding-right:30px}
+.panel .norms{margin:15px 0}
+.panel .norm>span{font-size:13px}
+.panel .norm svg{width:20px}
+.gain{gap:10px;font:700 17px Tour,Arial;color:var(--accent);margin:18px 0}
+.gain b{margin-left:auto;font-size:22px}
+.recipes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.recipe{background:#061322b8;border:1px solid #91bbef38;border-radius:14px;padding:10px 4px}
+.recipe:hover{border-color:var(--gold)}
+.recipe .dish{width:70%}
+.recipe b{display:block;font:700 15px Tour,Arial;letter-spacing:-.03em}
+.recipe small{margin-top:7px;font-size:13px;gap:5px;color:var(--green);justify-content:center}
+.unearned .dish{filter:grayscale(.66);opacity:.65}
+.unearned small{color:#a7bed9}
+.recipePic,.prize{border-radius:16px;background:#04101f;text-align:center}
+.recipePic .dish{width:55%}
+.storyphoto{aspect-ratio:2;border-radius:16px}
+.storyphoto .dish{position:absolute;bottom:8px;left:8px;width:74px;border-radius:50%;background-color:#04101f;box-shadow:0 2px 6px #04101f;mix-blend-mode:normal}
+.prize{width:100%;padding:10px 14px;gap:14px;text-align:left;font:700 17px Tour,Arial;color:var(--gold)}
+.prize small{color:#cedeef;display:block;font:500 14px Arial;margin-top:4px}
+.stageBox .coachLine{border-top:1px solid var(--line);padding-top:13px;font-size:15px;color:#a7bdd7}
+.stageBox .playRule{color:white;font-size:17px}
+.bounty{display:block;margin:13px 0;font-size:14px}
+.game.s0 .callout,.game.s1 .callout{top:15%}
+.game.s0 #pads button.nextHand:not(.picked){background:#174d79;box-shadow:inset 0 0 20px #2ca9ff35}
+.game.s0 #pads button.picked{border-color:#65ffd0;background:#58f8bf}
+#pads button{touch-action:none;-webkit-touch-callout:none}
+.game.s1 #pads button:before{content:'';height:18px;width:31px;border:2px solid currentColor;border-radius:6px;background:repeating-linear-gradient(90deg,transparent 0 4px,currentColor 4px 6px)}
+.game.s1 #fill{transition:none}
+.game.s1 .radar{border-color:#c5e1ff44}
+@media(min-width:821px) and (max-width:1080px){
+ #overview{width:310px}#overview h1{font-size:52px}#overview h1.long{font-size:41px}
+ #overview .country{font-size:14px;gap:7px}
+ .workbody,.athlete{padding:17px}.deck{grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr)}
+ .filmContent{max-width:63%}.filmContent p{font-size:15px}
+ .workbody .norm{padding:10px}.workbody .norm>span{font-size:13px}.workbody .norm svg{width:20px}
+ .base{padding-left:3.4vw;padding-right:3.4vw}
+ .vital>i{width:43%}
+ .spinHint{bottom:2%}
+}
+@media(max-width:820px){
+ #overview{width:100%;margin:0 auto 13px}
+ nav button>span{display:none}nav button:first-child{gap:5px}
+ #mapspace{min-height:clamp(221px,calc(100svh - 590px),68vw)}
+ .spinHint{display:none}
+ .zoom{display:flex;flex-direction:column;top:10px;bottom:auto;right:9px;z-index:3;background:#031123bb;border-radius:10px}
+ .zoom .mini{width:34px;height:34px}
+ .zoom .mini svg{width:17px}
+ #overview h1,#overview h1.long{font-size:clamp(36px,10.6vw,54px);margin:5px 0 7px}
+ #overview .legs{margin:14px 0;width:100%;max-width:480px}
+ #overview .sport small{font-size:12px}
+ #overview .choices,.gate{max-width:480px}
+ #overview .choices .action{font-size:15px;min-height:48px}
+ .gate{padding-top:10px;margin-bottom:13px}
+ .gateTop{font-size:13px}
+ .gate .norms{margin-top:8px;gap:16px}
+ .gate .norm>div{font-size:13px;margin:0 0 6px}
+ .gate .norm b{font-size:16px}
+ .storyline{font-size:14px;margin-top:6px}
+ .storyline .dish{width:32px}
+ .base{margin:43px auto 0;padding:20px var(--padding) max(25px,env(safe-area-inset-bottom));max-width:670px}
+ .trainingHead{margin-bottom:15px}
+ .trainingHead h1{font-size:clamp(24px,6.6vw,38px);margin:7px 0 0}
+ .baseTools{gap:7px}
+ .baseTools button{padding:8px;border-radius:11px;min-height:39px;gap:6px}
+ .baseTools button:first-child span{display:none}
+ .baseTools button:nth-child(2) .chips svg{display:none}
+ .deck{display:flex;flex-direction:column;gap:15px}
+ .lesson,.athlete{border-radius:18px}
+ .film{min-height:clamp(143px,35vw,186px)}
+ .filmContent{padding:15px;max-width:67%}
+ .film h2{font-size:clamp(22px,5.6vw,30px);margin:6px 0}
+ .filmContent p{font-size:14px;line-height:1.32}
+ .cinema>div{right:min(0px,(100cqw - 454cqh)*.59)}
+ .cinema:after{background:linear-gradient(90deg,#021125f7,#03152da8 52%,transparent 85%)}
+ .workbody,.athlete{padding:15px}
+ .goalTitle b{font-size:16px;gap:6px}
+ .goalTitle button{font-size:14px}
+ .workbody .norms{gap:6px;margin:11px 0}
+ .workbody .norm{padding:9px 8px 11px;border-radius:10px}
+ .workbody .norm>span{font-size:13px;gap:3px}
+ .workbody .norm>div{margin:4px 0 7px;font-size:13px;gap:3px}
+ .workbody .norm svg{width:18px;height:20px}
+ .workbody .norm b{font-size:18px}
+ .workbody .norm>div svg{width:14px}
+ .intensity{font-size:14px}.intensity button{padding:8px 5px}
+ .costline{min-height:39px;font-size:13px}
+ .costline svg{margin-left:5px}
+ .athlete{gap:15px}
+ .athleteLine button:first-child{font-size:18px}
+ .athleteLine button:first-child svg{width:46px;height:46px}
+ .vitals{gap:10px}
+ .vital>i{width:49%}
+ .care button{padding:11px 3px}
+}
+@media(max-width:820px) and (max-height:760px){
+ .base{margin-top:40px;padding-top:15px}
+ #overview{margin-bottom:9px}
+ #overview h1,#overview h1.long{font-size:32px}
+ #overview .legs{margin:10px 0}
+ #overview .choices .action{min-height:45px}
+ .gate{padding-top:7px;margin-bottom:10px}
+ .storyline{margin-top:4px}
+ #mapspace{min-height:clamp(205px,calc(100svh - 510px),68vw)}
+}
+@media(max-width:380px){
+ .baseTools button{padding:7px;gap:4px}
+ .trainingHead .overline{font-size:11.5px}
+ .baseTools button svg{width:18px}
+ .filmContent{padding:13px 10px}
+ .workbody,.athlete{padding:13px 11px}
+ .workbody .norm{padding:8px 6px}
+ .workbody .norm>span{font-size:12px}
+ .workbody .norm svg{width:15px}
+ .costline{font-size:12px}.costline svg{width:14px}
+ .goalTitle b{font-size:15px}
+ .extras button{font-size:13px}
+ .gateTop{font-size:12px}
+ .gate .norms{gap:11px}
+ #overview .choices .action{font-size:14px}
+ .vital>i{width:43%}
+ .zoom .mini{width:31px;height:32px}
+ .panel{padding:19px 16px}
+ .panel .norms{gap:5px}
+}
+@media(max-width:345px){
+ nav svg,.choices svg,.workbody .norm>span svg,.gateTop button svg{display:none}
+ #overview .country{font-size:13px;gap:7px}
+ .total{font-size:12px}.course-title h2{font-size:13px}
+ .goalTitle b{font-size:14px}
+ .baseTools .chips{font-size:14px}
+ .care button,.costline{font-size:12px}
+ .trainingHead h1{font-size:21px}
+ .zoom .mini{width:29px;height:29px}
+}
+.pact{margin-top:14px}
+.pact small{display:block;color:#a6bfd8;margin-bottom:8px;font-size:14px}
+.pact .intensity{font-size:14px}
+.pact .intensity button{padding-inline:1px}
+.pact .intensity span{margin-left:2px}
+.gate .norm{position:relative}
+.gate .norm>div:before{display:none}
+.gate .norm>span{display:inline-flex;font-size:0;gap:0;vertical-align:middle;margin-right:5px}
+.gate .norm>span svg{width:24px}
+.gate .norm>div{display:inline-flex;vertical-align:middle;margin:0}
+.gate .norm>i{margin-top:7px}
+.lesson.s0 .cinema>div{left:min(0px,calc(74cqw - 205cqh));right:auto}
+.lesson.s0 .filmContent{max-width:48%}
+.dish{border-radius:16%}
+#mapspace:before{z-index:0}
+@media(min-width:821px){
+ .planet{top:calc(48% - var(--size)*.35);--size:min(61vw,108svh)}
+ .shading{background:linear-gradient(to right,#040c1b86 0,transparent 42%),linear-gradient(to top,#030b18 0%,#030b1822 8%,transparent 16%)}
+ .lesson .cinema>div{left:min(0px,calc(76cqw - 276cqh));right:auto}
+}
+@media(max-width:820px){
+ .zoom{flex-direction:row;right:9px;top:6px;border-radius:20px}
+ .zoom .mini+.mini{border:none;border-left:1px solid #fff2}
+ .zoom .mini{width:33px;height:29px}
+ .planet{--size:min(96vw,56svh,730px);top:calc(47% - var(--size)*.456)}
+ .pin.p5 span{right:33px;bottom:auto;top:14px}
+ .pin.p4 span{right:32px;top:3px}
+ #mapspace:before{z-index:1;background:linear-gradient(180deg,transparent 88%,#040c1b 100%)}
+ #overview{box-shadow:0 -8px 12px #040c1b80}
+ .lesson .cinema>div{left:min(0px,calc(79cqw - 276cqh));right:auto}
+ .lesson.s0 .cinema>div{left:min(0px,calc(76cqw - 200cqh));right:auto}
+ .lesson.s0 .filmContent{max-width:58%}
+ .filmContent p{line-height:1.35}
+ .gate .norm>span svg{width:19px;height:21px}
+ .gate .norm>div{font-size:14px}
+ .gate .norm>div svg{width:13px;margin:0}
+ .gate .norm>span{margin-right:3px}
+}
+@media(max-width:380px){
+ .gate .norm>span svg{width:16px}
+ .gate .norm>div{font-size:13px;gap:2px}
+ .gate .norms{gap:7px}
+ .pact .intensity{font-size:12px}
+}
+@media(max-width:345px){
+ .gate .norm>span{display:none}
+}
+
+#mapspace,.atlas{isolation:isolate}
+#mapspace{z-index:0}
+#mapspace:before{display:none}
+.shading{z-index:0}
+#mapspace .sphere{mask-image:linear-gradient(180deg,black 77%,#0007 100%)}
+.planet .sphere canvas{background:#031226}
+#mapspace .planet .routes{filter:none}
+#mapspace .planet .routes path{filter:none}
+.game .radar{contain:strict;isolation:isolate}
+.game #field{transform:translateZ(0)}
+.game .skyline,.stagePage .horizon{mask-image:none;opacity:.40;transform:translateZ(0)}
+.stageBox{backdrop-filter:none}
+.stagePage{overflow:auto}
+@media(max-width:820px){
+ #overview{box-shadow:0 -16px 21px 2px #040c1b66}
+ #mapspace .sphere{mask-image:linear-gradient(180deg,black 73%,#0007 100%)}
+ .game .skyline{display:none}
+}
+
+@media(max-width:820px){
+ #mapspace:after{content:'';position:absolute;inset:auto 0 0;height:14%;background:linear-gradient(transparent,#040c1b);pointer-events:none;z-index:1}
+ .pin.p1 span,.pin.p1.active span{left:10%}
+ .pin.p0 span{left:68%}
+}
+@media(min-width:821px) and (max-width:1080px){
+ .gate .norm>div{gap:2px}
+ .gate .norm>span{margin-right:3px}
+ .gate .norm>span svg{width:18px}
+ .gate .norm>div svg{margin-left:0;width:13px}
+}

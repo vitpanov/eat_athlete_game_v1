@@ -1,5 +1,16 @@
-import {cities} from './engine.js'
 const paths={
+ book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',
+ meal:'M5 3v18M2 3v6q3 3 6 0V3M18 21V3c-3 1-5 5-5 10h5',
+ drop:'M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z',
+ coffee:'M3 5h14v8a7 7 0 0 1-14 0ZM17 7h3a3 3 0 0 1-3 6M2 21h20',
+ cookie:'M20 11A9 9 0 1 1 13 3q-1 4 3 4 0 4 4 4ZM7 10h1m1 6h1m4-3h1',
+ happy:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M8 14q4 5 8 0M9 9v1m6-1v1',
+ heart:'M2 12h5l3-6 4 12 3-6h5',
+ moon:'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z',
+ shop:'M4 7h16l1 14H3L4 7ZM8 9V6a4 4 0 1 1 8 0v3',
+ shirt:'M9 3Q12 8 15 3L22 7l-3 5-2-1v10H7V11l-2 1-3-5Z',
+ rotate:'M4 16q-5-5 7-7t10 6q-3 4-10 3M5 9l-2 7 7-1',
+
  map:'M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21zM9 3v15.5M15 5.5V21',
  flag:'M5 21V4Q8 2 12 4T20 4v10q-4 2-8 0t-7 0',
  tent:'M2 20 14 3M22 20 10 3M3 20h18M8 20l4-6 4 6',
@@ -49,27 +60,4 @@ export function stars(){
   dots+=`<circle cx="${(rng()*1800).toFixed(1)}" cy="${(rng()*1000).toFixed(1)}" r="${(.55+1.25*r).toFixed(2)}" opacity="${(.08+rng()*.52).toFixed(2)}"/>`
  }
  return `<svg class="stars" viewBox="0 0 1800 1000" preserveAspectRatio="xMidYMid slice" fill="#9dc9ff" aria-hidden="true">${dots}</svg>`
-}
-function project(lat,lon){
- const d=Math.PI/180,f=lat*d,l=(lon-64)*d,u=37*d
- return [500+500*Math.cos(f)*Math.sin(l),500-500*(Math.cos(u)*Math.sin(f)-Math.sin(u)*Math.cos(f)*Math.cos(l))].map(x=>+x.toFixed(2))
-}
-const spots=cities.map(c=>project(c.lat,c.lon))
-export const positions=spots
-export function globe(active,best){
- let lines='',dots='',pins=''
- const links=[[0,1,122],[1,2,47],[2,3,36],[3,4,126],[4,5,109],[5,0,208]]
- links.forEach(([a,b,high],i)=>{
-  let [x,y]=spots[a],[end,v]=spots[b]
-  const selected=a===active||b===active
-  const path=`M${x} ${y} Q${(x+end)/2+(i===4?72:0)} ${Math.min(y,v)-high} ${end} ${v}`
-  if(i===5)dots+='<g class="jet" style="filter:drop-shadow(0 3px 4px #00132e)"><g transform="scale(1.05)"><path fill="#f3faff" d="M22 0Q20-3 15-3H5L-9-18H-13L-7-3L-16-2L-21-7H-23L-21 0L-23 7H-21L-16 2L-7 3L-13 18H-9L5 3H15Q20 3 22 0"/><path fill="#ffb02c" d="M-9-18h-4l1 3h6zm0 36h-4l1-3h6zm-12-25h-2l2 7 2-5z"/><path fill="#0c4875" d="M16-2l3 2-3 2h-1v-4z"/></g><animateMotion path="M'+end+' '+v+' Q'+(x+end)/2+' '+(Math.min(y,v)-high)+' '+x+' '+y+'" dur="18s" begin="-7s" rotate="auto" repeatCount="indefinite"/></g>'
-  const col=selected?'#ffbf43':best[a]?'#51ffda':'#ffb13e'
-  lines+=`<path d="${path}" stroke="${col}" opacity="${selected?1:.73}" stroke-width="${selected?2.7:1.8}"/>`
-  dots+=`<circle r="3" fill="#fffbe0"><animateMotion dur="${4+i*.7}s" repeatCount="indefinite" path="${path}"/></circle>`
- })
- spots.forEach(([x,y],i)=>{
-  pins+=`<button class="pin p${i} ${i===active?'active':''} ${best[i]?'won':''}" data-city="${i}" style="left:${x/10}%;top:${y/10}%" aria-label="${cities[i].name}"><i></i><span>${cities[i].name}</span></button>`
- })
- return `<div class="planet" id="planet"><div class="sphere"></div><svg viewBox="0 0 1000 1000" class="routes" fill="none" aria-hidden="true"><defs><filter id="light" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5"/></filter></defs><g filter="url(#light)">${lines}</g>${lines}${dots}</svg>${pins}</div>`
 }

@@ -16,20 +16,21 @@ export function stamp(ms){
  return String(Math.floor(n/600)).padStart(2,'0')+':'+String(Math.floor(n/10)%60).padStart(2,'0')+','+n%10
 }
 export function fresh(city,seed){
- return {city,seed,stage:0,at:0,hits:0,combo:0,max:0,score:0,miss:0,clock:0,penalty:0,splits:[],lane:1,rev:1,mode:'brief'}
+ return {city,seed,stage:0,at:0,hits:0,combo:0,max:0,score:0,miss:0,clock:0,penalty:0,splits:[],lane:1,speed:0,roll:0,rhythm:2,rev:1,mode:'brief'}
 }
 export function pattern(seed,i,stage){
- // Keep the first few swimming strokes easy to anticipate.
- if(stage===0 && i<5)return i%2
+ // Alternate freestyle arms. The wave timing changes with the course.
+ if(stage===0)return i%2
  let x=(seed+Math.imul(i+1,17431)+stage*9876543) | 0
  x=Math.imul(x^(x>>>16),0x45d9f3b)
  x=Math.imul(x^(x>>>16),0x45d9f3b)
  return ((x^(x>>>16))>>>0)%(stage===0?2:3)
 }
-export const goal=g=>[12,14,12][Math.min(2,g.stage)]+3*g.city
-export const beat=g=>[1100,1120,1190][Math.min(2,g.stage)]-g.city*93
-export const arrival=(g,i)=>2100+i*beat(g)
-export const windowMs=g=>Math.round(beat(g)*.40)
+export const goal=g=>g.drill||[12,14,12][Math.min(2,g.stage)]+3*g.city
+export const beat=g=>[1390,970,1190][Math.min(2,g.stage)]-level(g)*[82,42,90][Math.min(2,g.stage)]
+// Long strokes on the coast. Every fourth catch has a short breathing pause.
+export const arrival=(g,i)=>(g.stage===0?1450:2100)+i*beat(g)+(g.stage===0&&level(g)>0&&i>0&&i%4===0?130:0)
+export const windowMs=g=>Math.round(beat(g)*(g.stage===0?.285:.40))
 export const target=(g,i=g.at)=>pattern(g.seed,i,g.stage)
 export const time=g=>g.splits.reduce((a,b)=>a+b,0)+g.clock+g.penalty
 export const percent=g=>g.stage===3?100:Math.floor(100*(g.stage+g.hits/goal(g))/3)
@@ -41,7 +42,7 @@ export function hit(g,quality){
  const ev={ok:true,perfect:quality,pts,lane}
  if(g.hits>=goal(g)){
   g.splits.push(Math.round(g.clock+g.penalty))
-  g.stage++;g.at=g.hits=g.clock=g.penalty=g.combo=0;g.lane=1
+  g.stage++;g.at=g.hits=g.clock=g.penalty=g.combo=g.speed=g.roll=0;g.lane=1
   g.mode=g.stage===3?'done':'brief'
   ev.end=true
  }
@@ -53,22 +54,65 @@ function miss(g,consume){
  g.combo=0;g.miss++;g.penalty+=1000
  return {ok:false,lane}
 }
-export function tick(g,delta){
+// The bicycle stores hundredths of km/h and milliseconds of work in the green zone.
+// No physical input is serialized, so returning from a pause never holds a pedal down.
+const level=g=>g.drill?g.effort:g.city
+export function grade(g,t=g.clock){
+ const i=level(g)
+ const height=[2.5,3.8,4.7,1.8,7.3,5.9][i]
+ const wind=i===3?2.45*Math.sin(t/890):0
+ return Math.sin((g.seed%19)+t/(2050-170*i))*height+Math.sin(t/540)*(.25+.16*i)+wind
+}
+export function zone(g){return [19+level(g),41-level(g)]}
+export function cycling(g,delta,pressed){
+ const [lo,hi]=zone(g)
+ const before=g.speed
+ const slope=grade(g)
+ const acc=(pressed?17.5:-10.5)-slope*1.14
+ g.speed=Math.max(0,Math.min(5600,Math.round(before+acc*delta/10)))
+ if(g.speed>=lo*100&&g.speed<=hi*100){
+  g.roll+=Math.round(delta)
+  if(g.roll>=beat(g)){
+   g.roll-=beat(g)
+   return hit(g,Math.abs(g.speed/100-30)<5)
+  }
+ }
+ if(g.speed>=5000&&before<5000)return miss(g,true)
+}
+export function tick(g,delta,pressed=false){
  if(g.mode!=='play')return
  g.clock+=delta
  const lag=g.clock-arrival(g,g.at)
- if(g.stage===1&&lag>=0)return g.lane===target(g)?hit(g,true):miss(g,true)
+ if(g.stage===1)return cycling(g,delta,pressed)
  if(g.stage!==1&&lag>windowMs(g))return miss(g,true)
 }
 export function tap(g,lane){
- if(g.mode!=='play'||lane<0||lane>=(g.stage?3:2))return
+ if(g.mode!=='play'||g.stage===1||lane<0||lane>=(g.stage?3:2))return
  g.lane=lane
- if(g.stage===1)return {steer:true,lane}
  const lag=g.clock-arrival(g,g.at)
  if(g.stage===2&&lag< -1800)return {early:true}
  if(g.stage===0&&lag< -windowMs(g))return {early:true}
  if(lane!==target(g)||lag>windowMs(g))return miss(g,true)
  return hit(g,g.stage===2?lag< -290:Math.abs(lag)<windowMs(g)*.47)
+}
+// A finish remains valid even when resuming an old season.
+export const norms=[[23,28,25],[30,35,32],[38,45,42],[51,57,51],[63,66,64],[77,82,79]]
+export const ticket=(s,p)=>({skills:symbols.map(k=>s.skills[k]),medals:cities.map(c=>!!p.best[c.i])})
+export function qualified(city,t){
+ if(!norms[city]||!Array.isArray(t?.medals))return false
+ if(t.medals[city]===true)return true
+ return norms[city].every((n,j)=>Number.isFinite(t.skills?.[j])&&t.skills[j]>=n&&t.skills[j]<=100)
+  &&cities.slice(0,city).every(c=>t.medals[c.i]===true)
+}
+export function migrateRace(g){
+ g.speed??=0;g.roll??=0
+ // Saved swim checkpoints before the rhythm update used a shorter interval.
+ if(!g.rhythm&&g.stage===0&&g.clock>0){
+   const old=1100-93*g.city
+   g.clock=Math.max(0,Math.round(arrival(g,g.at)+Math.min(0,(g.clock-2100-g.at*old)/old)*beat(g)))
+ }
+ g.rhythm=2
+ return g
 }
 export function unlocked(bests){
  let i=0
