@@ -20,7 +20,7 @@ export function sportsArt(ctx,g,kit,reduced){
  function fill(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
  function grad(y,h,colors){const f=ctx.createLinearGradient(0,y,0,y+h);colors.forEach((v,i)=>f.addColorStop(i/(colors.length-1),v));return f}
  function swim(w,h,pads){
-  const t=reduced?0:g.clock/1000,b=beat(g),dt=arrival(g,g.at)-g.clock,win=windowMs(g),on=Math.abs(dt)<=win
+  const t=reduced?0:g.clock/1000*(g.boost>0?1.55:1),b=beat(g),dt=arrival(g,g.at)-g.clock,win=windowMs(g),on=Math.abs(dt)<=win
   const side=target(g),phase=(g.clock-arrival(g,0))/b*Math.PI
   const m=Math.min(w/375,h/388)
   ctx.lineCap=ctx.lineJoin='round'
@@ -102,7 +102,7 @@ export function sportsArt(ctx,g,kit,reduced){
    ctx.drawImage(photo,cw*(g.city%3),g.city>2?ch:0,cw,ch,w/2-cw*sz/2,h*.23-ch*sz/2,cw*sz,ch*sz)
    fill(0,0,w,h*.63,grad(0,h*.63,['#021635a8','#081c3222','#001128fa']))
   }
-  if(!reduced){offset+=k*delta*.006;crank+=pressed?delta*.009:0}
+  if(!reduced){offset+=k*delta*(g.boost>0?.010:.006);crank+=pressed?delta*(g.boost>0?.014:.009):0}
   ctx.save();ctx.translate(w*.43,base);ctx.rotate(-Math.atan(hill*2.15))
   fill(-w,-18,w*2,h,'#122845')
   fill(-w,-23,w*2,4,'#eaf3ff');fill(-w,-29,w*2,3,'#6994bf')

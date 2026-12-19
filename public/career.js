@@ -2,11 +2,11 @@ import {cities,symbols,qualified,ticket,unlocked,norms,fresh,finish} from './eng
 import {canTrain,act,clamp,trainingPreview} from './camp/game.js'
 
 export const names=['Плавание','Велосипед','Бег']
-export const lessons=['Ритм гребка','Чувство темпа','Быстрые ноги']
+export const lessons=['Ритм гребка','Чувство темпа','Обход барьеров']
 export const rules=[
  'Чередуй руки. Нажми слева или справа, когда круг загорится зелёным.',
  'Зажми педаль для разгона, отпусти для наката. Дистанция идёт только в зелёной зоне. На 50 км/ч получишь штраф.',
- 'Нажимай на колонку с дыркой в нижнем ряду. Заполни ряд до пересечения линии.'
+ 'Ищи просвет между барьерами. Нажми на дорожку с галочкой или на зелёную кнопку до того, как барьеры доедут до белой линии.'
 ]
 export const chapters=[
  ['Круассан','Спринт за круассаном','На открытие нашего кафе тренер заказал меню. Там три геля и кипяток. Спасаем завтрак! Первый рецепт ждёт на финише в Москве.',
@@ -102,6 +102,8 @@ export function claim(s,p,g,id,room,now){
  const record=p.best[g.city].id===id
  const reward=(first?60+15*g.city:record?25:10)+(bonus.ok?bonus.coins:0)
  s.coins+=reward;s.xp+=first?55:15
+ // Apply exertion exactly once per finish. Starting an already unlocked race stays free.
+ s.energy=clamp(s.energy-14);s.fuel=clamp(s.fuel-22);s.water=clamp(s.water-16);s.fatigue=clamp(s.fatigue+15)
  s.log.unshift({day:s.day,text:cities[g.city].name+' · Финиш! +'+reward+' крошек.'+(first?' В меню — '+chapters[g.city].dish.toLowerCase()+'.':''),icon:'flag'})
  s.log=s.log.slice(0,35)
  return {reward,first,bonus}
@@ -128,3 +130,32 @@ export const terrain=[
  'Крутые подъёмы и спуски до 8%',
  'Быстрые гребки · частая смена уклона'
 ]
+
+// The same recommendation drives the home status, guided tour and highlighted control.
+export function specialty(s){
+ const gains=symbols.map((k,i)=>s.skills[k]-[18,22,20][i])
+ const lead=Math.max(...gains)
+ return lead-Math.min(...gains)<5?'Универсал':['Пловец','Велогонщик','Бегун'][gains.indexOf(lead)]
+}
+export function advice(s,p,i){
+ const j=p.drill?.j??suggest(s,i),ok=eligible(i,s,p)
+ const tip=(pose,label,action,cta,text)=>({pose,label,action,cta,text,j})
+ if(s.water<25&&s.today.drinks<3)return tip(2,'Хочет пить','water','Дать воды','Нажми «Вода». Фляга вернёт до 45 воды и не потратит ход.')
+ if(!s.ap){
+  if(s.fuel<30&&!s.today.special&&Object.keys(p.best).length)return tip(2,'Хочет есть','menu','Покормить','Ходы кончились, но у нас есть блюдо за финиш. Съешь его перед сном, чтобы восстановить больше сил.')
+  return tip(2,'Пора спать','sleep','Уложить спать','Ходы на сегодня кончились. Нажми «Сон», и сразу начнётся новый день с четырьмя ходами.')
+ }
+ if(s.fuel<30)return tip(2,'Проголодался','menu','Покормить','Пора подкрепиться. Нажми «Еда» и выбери пасту. Велосипед едет на углеводах. Особенно тот, кто сверху.')
+ if(s.energy<30||s.fatigue>60)return tip(2,'Сил мало','rest','Дать отдых','Нажми «Отдых», чтобы вернуть до 22 энергии и снять до 24 усталости. Сегодня тренируем горизонтальное положение.')
+ if(s.water<25)return tip(2,'Хочет пить','sleep','Уложить спать','Все фляги пусты. Нажми «Сон», чтобы пополнить их к утру.')
+ const pose=s.energy<65||s.fatigue>38||s.water<42||s.fuel<45?1:0
+ const mood=pose?'Немного устал':'В отличной форме'
+ if(p.drill)return tip(pose,mood,'camp','Продолжить','Я сохранил занятие. Нажми «Продолжить». Затраты спишутся один раз, когда закончишь.')
+ if(p.invite&&eligible(p.invite.city,s,p))return tip(pose,mood,'invite','К другу','Друг прислал приглашение. Допуск есть, нажми «К другу», чтобы войти в комнату.')
+ if(p.solo?.[i])return tip(pose,mood,'start','Продолжить гонку','На трассе тебя ждёт сохранённая попытка. Нажми «Продолжить гонку».')
+ if(ok)return tip(pose,mood,'goalmap','К старту','Нормативы сданы! Выбери «К старту». После финиша откроется блюдо, которое восстанавливает силы без траты хода.')
+ if(s.fatigue>45)return tip(1,'Нужна пауза','rest','Дать отдых','Усталость выше 45 замедляет рост навыков. Нажми «Отдых», и следующее занятие принесёт больше пользы.')
+ if(s.water<39&&s.today.drinks<3)return tip(1,'Пора попить','water','Дать воды','Пора пить. Три фляги в день бесплатны. Нажми «Вода», пока я считаю круги.')
+ const first=!Object.values(s.trainingCounts).some(Boolean)&&!i
+ return tip(pose,mood,'camp','Тренироваться',first?'Нажми «Тренироваться» и пройди по одному лёгкому занятию в каждом виде. Так откроется Москва. Бежим за круассаном!':'Нажми «Тренироваться». Сейчас пригодится '+['плавание','велосипед','бег'][j]+'. До норматива осталось набрать '+missing(i,s)[j]+'.')
+}

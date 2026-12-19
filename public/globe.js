@@ -129,10 +129,11 @@ export function attachGlobe(host,best){
   links.forEach(([a,b,h],i)=>{
    const [x,y,z]=pts[a],[v,w,u]=pts[b],line=lines[i],active=selected===a||selected===b
    const path='M'+x+' '+y+' Q'+((x+v)/2+(i===4?72:0))+' '+(Math.min(y,w)-h)+' '+v+' '+w
-   const color=best[a]?'#65f7cc':active?'#ffcd58':'#ffa638'
+   const color=active?'#6cffe1':best[a]?'#7effda':'#ffc058'
+   line.style.filter=active?'drop-shadow(0 0 4px #25eacd)':'none'
    line.style.opacity=Math.max(0,Math.min(1,z*5,u*5))*(active?1:.8)
    line.firstElementChild.setAttribute('d',path);line.firstElementChild.setAttribute('stroke',color)
-   line.firstElementChild.setAttribute('stroke-width',active?'2.9':'1.9')
+   line.firstElementChild.setAttribute('stroke-width',active?'3.5':'2.1')
    line.querySelector('animateMotion').setAttribute('path',path)
    if(i===5){jet.style.opacity=line.style.opacity;jet.firstElementChild.setAttribute('path','M'+v+' '+w+' Q'+(x+v)/2+' '+(Math.min(y,w)-h)+' '+x+' '+y)}
   })

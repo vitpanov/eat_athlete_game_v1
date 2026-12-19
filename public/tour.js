@@ -4,7 +4,10 @@ import {attachGlobe} from './globe.js'
 import {runGame} from './play.js'
 import {SAVE_KEY,createGame,restoreGame,act,buy,sleep,clubChallenge} from './camp/game.js'
 import {names,chapters,rules,lessons,line,suggest,remedy,trainingCity,eligible,startDrill,settleDrill,claim,eat,challenge,terrain} from './career.js'
-import {esc,btn,mini,cover,serial,food,cost,cinema,overview,board,training,requirements,book,store,recipeText} from './club.js'
+import {esc,btn,mini,cover,serial,food,cost,overview,board,training,requirements,book,store,recipeText} from './club.js'
+import {home,maxSays,careButtons,dailyMenu,stateInfo,sprite} from './hub.js'
+import {walkthrough,dismiss} from './coach.js'
+import {advice,missing} from './career.js'
 const root=document.querySelector('#tour'),$=id=>document.getElementById(id)
 const key='edible-world-tour-1'
 let problem=false,profile,s,globe,drilling=false,discipline=0,hard=false,quote=''
@@ -15,7 +18,7 @@ function read(k,decode){
   try{return decode(raw)}catch{localStorage.setItem(k+'-recovery',raw);return null}
  }catch{problem=true;return null}
 }
-s=read(SAVE_KEY,restoreGame)||createGame()
+s=read(SAVE_KEY,restoreGame)||createGame('Виталя')
 profile=read(key,raw=>{
  const v=JSON.parse(raw)
  if(v.v!==1||!v.best||!v.rooms||!Array.isArray(v.history)||!v.solo||typeof v.id!=='string')throw Error('save')
@@ -51,10 +54,11 @@ function tone(n,d=.1){
 }
 const sound=()=>mini('sound',p.sound?'Выключить звук':'Включить звук',p.sound?'sound':'mute')
 function header(){
+ const items=[['athlete','user','Атлет'],['camp','bolt','Тренировки'],['map','map','Старты'],['results','cup','Итоги']]
  return `<header class="top">
- <button class="brand" data-do="map"><img src="/favicon.svg" alt="" width="50" height="46"><span>СЪЕДОБНАЯ<br><b>АТЛЕТИКА</b></span></button>
- <nav><button class="${scene==='map'?'here':''}" data-do="map">${icon('map',20)}Карта<span> стартов</span></button><button class="${scene==='camp'?'here':''}" data-do="camp">${icon('bolt',20)}Тренировки</button><button data-do="results">${icon('cup',20)}Результаты</button></nav>
- <div class="tools">${sound()}${mini(scene==='camp'?'guide':'help','Как играть','help')}<button class="avatar" data-do="account" title="Профиль" aria-label="Профиль">${portrait}</button></div>
+ <button class="brand" data-do="athlete"><img src="/favicon.svg" alt="" width="50" height="46"><span>СЪЕДОБНАЯ<br><b>АТЛЕТИКА</b></span></button>
+ <nav>${items.map(([id,sym,name])=>`<button class="${scene===id?'here':''}" data-do="${id}" ${scene===id?'aria-current="page"':''}>${icon(sym,20)}${name}</button>`).join('')}</nav>
+ <div class="tools"><button class="purse" data-do="store" aria-label="Магазин · ${s.coins} крошек">${cost(s.coins)}</button>${sound()}${mini('show','Подсказки тренера','help')}${mini('account','Профиль','user')}</div>
  </header>`
 }
 const recent=()=>Object.values(p.rooms).sort((a,b)=>b.ts-a.ts)
@@ -68,15 +72,15 @@ function choose(i,fly=true){
  globe.focus(i,fly)
 }
 function clearView(){
- dialog.close();stopPlay?.();stopPlay=null;globe?.destroy();globe=null
+ dismiss();dialog.close();stopPlay?.();stopPlay=null;globe?.destroy();globe=null
  session++;room=null;g=null;current='';waiting=false;netError=false;drilling=false
  window.scrollTo(0,0)
 }
 function map(i=city){
  clearView();scene='map';city=i
- if(location.hash)history.replaceState(null,'',location.pathname+location.search)
+ history.replaceState(null,'',location.pathname+location.search+'#map')
  root.innerHTML=`<div class="home">${sky}${header()}<section class="atlas"><div id="mapspace"></div><div class="shading"></div><div id="overview"></div>
- <div class="zoom">${mini('plus','Приблизить','plus')}${mini('minus','Отдалить','minus')}${mini('reset','Общий вид','focus')}</div><button class="spinHint" data-do="spin">${icon('rotate',20)}Вращай глобус</button></section><section id="course"></section></div>`
+ <div class="zoom">${mini('plus','Приблизить','plus')}${mini('minus','Отдалить','minus')}${mini('reset','Общий вид','focus')}</div><button class="spinHint" data-do="spin">${icon('rotate',20)}Вращай глобус</button></section><section id="course"></section><div class="mapCoach">${maxSays("Крути глобус и выбери город. Подтяни три навыка, пройди гонку и забери блюдо в своё меню.")}</div></div>`
  globe=attachGlobe($('mapspace'),p.best)
  choose(city,false)
 }
@@ -86,17 +90,17 @@ function modal(title,html,tag='Мировой тур'){
  dialog.scrollTop=0
 }
 function help(){
- modal('Как играть',`<p>Клубу нужны шесть рецептов для открытия кафе. Выбери город, закрой три норматива на тренировках и финишируй в гонке, чтобы получить блюдо и перейти к следующему старту.</p>
+ modal('Как играть',`${maxSays('Тренируйся, ешь и отдыхай. За каждый город я привезу тебе новое блюдо. На дистанции нажми на банан, чтобы дважды пройти вдвое дальше.',null)}<p>Клубу нужны шесть рецептов для открытия кафе. Выбери город, закрой три норматива на тренировках и финишируй в гонке, чтобы получить блюдо и перейти к следующему старту.</p>
  ${rules.map((r,j)=>`<div class="how s${j}">${icon(symbols[j],38)}<div><strong>${sports[j]}</strong><p>${r}</p></div></div>`).join('')}
- <p>Гребки и бег — клавиши 1–3 или стрелки. На велосипеде удерживай пробел. Пауза — Escape или P. Промах добавляет секунду.</p>
+ <p>Гребки и бег — клавиши 1–3 или стрелки. Ускорение — B. На велосипеде удерживай пробел. Пауза — Escape или P. Промах добавляет секунду.</p>
  <p>У обоих игроков должен быть допуск к старту. В зачёт идёт сумма времени на дистанции и штрафов. Паузы и переходы между этапами не учитываются.</p>${btn('guide','Как тренироваться','bolt','primary')}${btn('pair','Играть вдвоём','users')}`)
 }
 function guide(){
  const c=clubChallenge(s)
- modal('План на день',`<p>Четыре дела на игровой день. Тренировка, обед, отдых или прогулка тратят одно дело. Вода бесплатна трижды в день. Сон обновит запас дел сразу.</p><div class="split">Тренировка · ${c.name}<b>${c.done?'Готово':'+12'}</b></div><div class="split">Тренировка, паста и вода<b>${s.today.bonus?'Готово':'+20'}</b></div>
+ modal('План на день',`<p>Четыре хода на игровой день. Тренировка, обед, отдых или прогулка тратят один ход. Вода бесплатна трижды в день. Сон вернёт все четыре хода сразу.</p><div class="split">Тренировка · ${c.name}<b>${c.done?'Готово':'+12'}</b></div><div class="split">Тренировка, паста и вода<b>${s.today.bonus?'Готово':'+20'}</b></div>
  <p>Награды выдаются в крошках. На них покупай экипировку. За тренировку без промахов получишь +1 к навыку. На велосипеде ещё нужно уложиться в ${hard?'15,8':'10,4'} с. При усталости выше 45 прогресс замедляется.</p>
  <p>Перед сном хорошо иметь хотя бы 30 сытости и 25 воды. За реальное время отсутствия показатели не упадут.</p>
- ${btn('camp','К тренировкам','bolt','primary')}${btn('menu','Кафе клуба','meal')}`, 'Тренер · День '+s.day)
+ ${btn('camp','К тренировкам','bolt','primary')}${btn('menu','Еда и рецепты','meal')}${btn('help','Правила гонки','help')}`, 'Тренер · День '+s.day)
 }
 function normInfo(){
  const limit=unlocked(p.best)
@@ -109,7 +113,18 @@ function story(i=city){
  modal(a.title,`<div class="storyphoto">${cover(i)}${food(i)}</div><p>${a.opening}</p>${p.best[i]?'<p class="gold">'+a.ending+'</p>':''}<div class="split">${a.dish}<b>${p.best[i]?'В меню':'За финиш'}</b></div>
  ${btn('goalmap','Карта · '+cities[i].name,'map','primary')}${btn('menu','Меню клуба','meal')}`,cities[i].name+' · Глава '+serial(i))
 }
-function menu(){modal('Меню клуба',book(s,p),'Собрано '+Object.keys(p.best).length+' из 6')}
+function menu(){
+ modal('Покормить атлета',`${dailyMenu(s)}<p class="nowFuel">Сытость ${s.fuel} / 100 · Вода ${s.water} / 100</p><h3>За финиш · ${Object.keys(p.best).length} из 6</h3>${book(s,p)}`, 'Меню клуба · День '+s.day)
+}
+function restMenu(){
+ const good=s.fuel>=30&&s.water>=25
+ modal('Восстановление',`${maxSays(good?'Можно спать. Я переведу часы на завтра.':'Перед сном лучше набрать 30 сытости и 25 воды. Тогда восстановится больше сил.',null)}
+ <div class="diner">
+ <button data-care="rest" ${s.ap?'':'disabled'}>${icon('heart',34)}<span>Отдых<small>+22 энергии · −24 усталости · 1 ход</small></span></button>
+ <button data-care="joy" ${s.ap?'':'disabled'}>${icon('coffee',34)}<span>Прогулка за кофе<small>+30 настроения · +10 энергии · 1 ход</small></span></button>
+ <button data-care="sleep">${sprite(5)}<span>Сон до утра<small>+${(good?42:25)+(s.gear.includes('bed')?10:0)} энергии · 4 новых хода</small></span></button>
+ </div>${btn('menu','Заглянуть в меню','meal')}`, 'Осталось ходов · '+s.ap)
+}
 function recipe(i){
  const a=chapters[i],earned=!!p.best[i]
  modal(a.dish,`<div class="recipePic">${food(i)}</div><p>${earned?a.ending:a.opening}</p>
@@ -122,6 +137,11 @@ function diary(){
  ${s.log.slice(0,25).map(x=>`<div class="entry"><div><small>День ${esc(x.day)}</small>${esc(x.text)}</div></div>`).join('')}`,'Мой атлет · '+esc(p.name))
 }
 function shop(){modal('Экипировка',store(s),cost(s.coins)+' · Крошки')}
+function athlete(){
+ clearView();scene='athlete';city=p.drill?.g.city??unlocked(p.best);quote=''
+ history.replaceState(null,'',location.pathname+location.search)
+ redraw()
+}
 function camp(j){
  const i=p.drill?.g.city??trainingCity(p,city)
  clearView();scene='camp';city=i;p.sel=i
@@ -131,8 +151,21 @@ function camp(j){
  redraw();save()
 }
 function redraw(){
- if(scene==='camp')root.innerHTML=`<div class="home academy">${sky}${header()}${training(p,s,city,discipline,hard,quote)}${problem?'<small class="notsaved">Сохранение отключено</small>':''}</div>`
- else if(scene==='map')choose(city,false)
+ const a=advice(s,p,city)
+ const warning=problem?'<small class="notsaved">Сохранение в браузере отключено</small>':''
+ if(scene==='athlete')root.innerHTML=`<div class="home sunlight">${header()}${warning}${home(p,s,city,quote)}</div>`
+ else if(scene==='camp'){
+  const fix=remedy(s,discipline,hard),focus=missing(city,s)[discipline]
+  const hint=fix?fix[2]+'. Нажми «'+fix[1]+'» внизу.':p.drill?'Занятие сохранено. Нажми «Продолжить» или отмени его, чтобы сменить вид спорта.':
+   (focus?'До норматива не хватает '+focus+'. ':'Норматив сдан. ')+['Лови зелёный круг.','Отпусти педаль у верхней границы.','Направляй бегуна в просвет между барьерами.'][discipline]+' Банан удвоит дистанцию дважды.'
+  const avatar=`<button class="smallPortrait" data-do="athlete"><span class="headShot"><i class="rider pose${a.pose}"></i></span><span>${esc(p.name)}<small>${a.label}</small></span></button>`
+  root.innerHTML=`<div class="home academy sunlight">${header()}${warning}${training(p,s,city,discipline,hard,maxSays(quote||hint),avatar,careButtons(a))}</div>`
+ }else if(scene==='map')choose(city,false)
+}
+let resetSpeech
+function say(text){
+ quote=text;clearTimeout(resetSpeech)
+ resetSpeech=setTimeout(()=>{if(quote===text&&['athlete','camp'].includes(scene)){quote='';redraw()}},5600)
 }
 function care(id){
  const before={...s},r=id==='sleep'?sleep(s):act(s,id)
@@ -140,26 +173,37 @@ function care(id){
  const diffs=['energy','fuel','water','fatigue','mood','coins'].map((k,j)=>{
   const v=s[k]-before[k];return v?['Энергия','Сытость','Вода','Усталость','Настроение','Крошки'][j]+' '+(v>0?'+':'')+v:''
  }).filter(Boolean)
- quote=line(s,id);save();redraw()
+ dialog.close();say(line(s,id)+' '+advice(s,p,city).text);save();redraw()
  info(diffs.join(' · ')||quote)
+}
+function selectSport(j){
+ if(p.drill&&p.drill.j!==j){
+  const d=p.drill
+  modal('Сменить занятие?',`<p>Сохранено · ${names[d.j]} · ${d.g.hits} из ${goal(d.g)}. Если сменить вид спорта, эти отрезки пропадут. Энергия и ход останутся.</p>
+   ${btn('camp','Продолжить · '+names[d.j],'play','primary')}
+   <button class="action secondary" data-change="${j}">Отменить и выбрать · ${names[j]}</button>`,'Тренировки')
+  return
+ }
+ if(scene==='camp'){dialog.close();discipline=j;quote='';redraw()}
+ else camp(j)
 }
 function beginDrill(){
  const d=p.drill||startDrill(s,discipline,hard,city,crypto.getRandomValues(new Uint32Array(1))[0]>>>1)
- if(!d)return
+ if(!d){const x=remedy(s,discipline,hard);if(x)info(x[2]);return}
  clearView();drilling=true;g=d.g;p.drill=d;city=g.city
  checkpoint(false)
  countdown(1650)
 }
 function drillPause(){
  scene='brief'
- progressFrame(`<div class="overline">Тренировка · Пауза</div><h2>${lessons[g.stage]}</h2><p>${rules[g.stage]}</p><h3>${g.hits} из ${goal(g)} · ${stamp(time(g))}</h3>
+ progressFrame(`<div class="overline">Тренировка · Пауза</div><h2>${lessons[g.stage]}</h2>${maxSays(rules[g.stage]+' Банан удваивает два удачных действия за этап.',null)}<h3>${g.hits} из ${goal(g)} · ${stamp(time(g))}</h3>
  ${btn('go','Продолжить','play','primary')}${btn('exit','Сохранить и выйти','save')}${btn('drop','Отменить занятие','close')}`)
 }
 function drillEnd(){
  const before=eligible(city,s,p),d=p.drill,j=d.j,r=settleDrill(s,d)
  delete p.drill;save();g=null;drilling=false;camp()
  if(!r?.ok){info(r?.message||'Занятие уже записано');return}
- quote=r.tag;redraw()
+ say(r.tag);redraw()
  const ok=eligible(city,s,p),up=!before&&ok,join=ok&&p.invite?.city===city
  modal(up?'Допуск получен!':r.bonus?'Чистая работа!':'Готово!',`
  <div class="gain s${j}">${icon(symbols[j],40)}${names[j]}<b>${r.from} → ${r.to}</b></div>
@@ -168,14 +212,14 @@ function drillEnd(){
  ${r.bonus&&r.to<100?'<small class="extraPoint">+1 за технику уже в результате</small>':''}
  <p>${up?'Открыт старт «'+cities[city].name+'». '+chapters[city].opening:ok?'Можно выходить на старт.':'Дальше · '+names[discipline]+' · '+s.skills[symbols[discipline]]+' из '+norms[city][discipline]}</p>
  ${join?btn('invite','Войти к другу','users','primary'):ok?btn('goalmap','На старт · '+cities[city].name,'flag','primary'):btn('close','Следующее занятие','bolt','primary')}
- ${ok?btn('close','В лагерь','tent'):btn('goalmap','Карта стартов','map')}`,(d.intense?'Интервалы':'Легко')+' · День '+s.day)
+ ${btn('athlete','К атлету','user')}`,(d.intense?'Интервалы':'Легко')+' · День '+s.day)
 }
 
 const nameBox=()=>`<label class="field">Имя в игре<input id="name" value="${esc(p.name)}" maxlength="20" autocomplete="nickname" autocapitalize="words"></label>`
 function remember(){p.name=($('name')?.value.trim()||p.name).slice(0,20);save()}
 function account(){
  modal('Мой атлет',`${nameBox()}<p>Имя увидит твой соперник в новой комнате. Навыки, рецепты и крошки общие для тренировок и тура.</p>
- ${btn('rename','Сохранить','check','primary')}${btn('results','Мои гонки','cup')}${btn('pair','Комнаты для двоих','users')}
+ ${btn('rename','Сохранить','check','primary')}${btn('athlete','К атлету','user')}${btn('guide','План на день','book')}${btn('help','Как играть','help')}${btn('results','Мои гонки','cup')}${btn('pair','Комнаты для двоих','users')}
  <p>Соло и личные рекорды хранятся в этом браузере. Чтобы вернуться в комнату, открой игру здесь же. После очистки данных браузера пропадёт доступ к сохранениям.</p><a class="classic" href="/camp/classic.html">${s.activeRace?'Продолжить прежнюю гонку':'Архивный лагерь'} · старая версия</a>`,'Профиль')
 }
 function results(){
@@ -334,7 +378,7 @@ function brief(resume=false){
  progressFrame(`<div class="overline">${resume?'Пауза':j?'Этап '+j+' пройден':'На старте'} · ${cities[city].kind}</div>
  <div class="pips">${sports.map((s,i)=>`<div class="s${i} ${i>j?'dim':''}">${icon(i<j?'check':symbols[i],32)}</div>`).join('')}</div>
  <h2>${sports[j]}</h2><h3>${distance(cities[city].legs[j])} · ${g.hits} / ${goal(g)}</h3>
- <p class="playRule">${rules[j]}</p>
+ ${maxSays(rules[j]+(g.boost===0?' Нажми на банан для ускорения.':g.boost>0?' Ускорение активно.':' Банан уже съеден.'),null)}
  ${resume?'':`<p class="coachLine">${j===0&&!p.best[city]?chapters[city].opening:chapters[city].lines[j]}</p>`}
  ${!resume&&j===0?`<small class="bounty">${terrain[city]}</small>`:''}
  ${g.splits.length?splits(g):''}${resume?`<div class="split">Пройдено ${percent(g)}%<b>${stamp(time(g))}</b></div>`:''}
@@ -388,7 +432,7 @@ function endRace(){
  <p>Лучшая серия ${g.max} · Штраф ${g.miss} с</p>
  ${room?peerBox()+'<p id="versus">'+compare()+'</p>':''}
  <button class="prize" data-do="menu">${food(city)}<span>${a.dish} · В меню<small>${r.reward?'+'+r.reward+' крошек'+(r.bonus?.ok?' · Пари выиграно':' · Пари проиграно'):'Посмотреть меню'}</small></span></button>
- <p>${a.ending}</p>
+ <p>${a.ending}</p>${maxSays('После гонки теряешь 22 сытости и 16 воды. Загляни в меню. Первое блюдо из тура каждый день за мой счёт.',null)}${btn('athlete','К атлету','user')}
  ${!all?btn('advance','Дальше · '+cities[next].name,'flag','primary'):btn('menu','Открыть меню клуба','meal','primary')}
  ${btn('results','Результаты','cup')}`)
 }
@@ -400,11 +444,13 @@ function exit(){
 }
 function close(){
  dialog.close()
- if(scene==='map'||scene==='camp'){session++;waiting=false}
+ if(['athlete','map','camp'].includes(scene)){session++;waiting=false}
  if(location.hash.startsWith('#join'))history.replaceState(null,'',location.pathname+location.search)
 }
 function visit(i){if(scene==='race')pause();map(i)}
 const acts={
+ athlete,restMenu,condition:()=>modal(esc(p.name),stateInfo(s,p,city),'Мой атлет · Состояние'),
+ show:()=>{dialog.close();walkthrough(scene,advice(s,p,city),discipline,eligible(city,s,p)||!!p.solo[city])},
  map:()=>visit(city),close,camp:()=>camp(),goalmap:()=>visit(city),
  results,account,help,guide,diary,store:shop,menu,normInfo,story:()=>story(),
  rename:()=>{remember();dialog.close();redraw();info('Имя сохранено')},
@@ -418,7 +464,7 @@ const acts={
  forget:()=>{delete p.invite;save();redraw();close()},
  prepare:()=>{city=p.invite?.city??city;camp()},
  ready:()=>updateRoom('ready'),copy:copyInvite,share,pause,
- drill:beginDrill,easy:()=>{hard=false;redraw()},intense:()=>{hard=true;redraw()},
+ drill:beginDrill,easy:()=>{hard=false;quote='';redraw()},intense:()=>{hard=true;quote='';redraw()},
  fix:()=>{const r=remedy(s,discipline,hard);if(r)care(r[0]);else beginDrill()},
  dessert:()=>{dialog.close();care('dessert')},uniform:()=>{s.kit='mint';save();shop()},
  drop:()=>modal('Отменить занятие?',`<p>Очки и дела не спишутся. Прогресс этого упражнения обнулится.</p>${btn('discard','Отменить занятие','close','primary')}${btn('close','Оставить','save')}`),
@@ -430,11 +476,8 @@ document.addEventListener('click',e=>{
  if(b.dataset.do!=='sound'&&!('lane' in b.dataset))tone(520,.045)
  const a=b.dataset
  if(a.city!=null)choose(+a.city)
- else if(a.train!=null){
-  if(p.drill&&p.drill.j!==+a.train){info('Сначала закончи или отмени сохранённую тренировку');return}
-  if(scene==='camp'){dialog.close();discipline=+a.train;quote='';redraw()}
-  else camp(+a.train)
- }
+ else if(a.train!=null)selectSport(+a.train)
+ else if(a.change!=null){delete p.drill;save();camp(+a.change)}
  else if(a.pact){
   p.pacts??={};p.pacts[current]=a.pact;save()
   b.parentElement.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',el===b?'true':'false'))
@@ -442,7 +485,7 @@ document.addEventListener('click',e=>{
  else if(a.care)care(a.care)
  else if(a.recipe!=null)recipe(+a.recipe)
  else if(a.visit!=null)visit(+a.visit)
- else if(a.eat!=null){if(eat(s,p,+a.eat)){save();redraw();dialog.close();info('От шефа · '+chapters[+a.eat].dish)}}
+ else if(a.eat!=null){if(eat(s,p,+a.eat)){say('Сегодня на столе '+chapters[+a.eat].dish.toLowerCase()+'. '+advice(s,p,city).text);save();redraw();dialog.close();info(recipeText(+a.eat))}}
  else if(a.buy){const r=buy(s,a.buy);if(r.ok){save();redraw();shop()}info(r.message)}
  else if(a.solo!=null){city=+a.solo;solo()}
  else if(a.record!=null)record(+a.record)
@@ -455,9 +498,15 @@ function invite(){
  const match=location.hash.match(/^#join=([A-Z2-9]{8})$/i)
  if(match){if(scene!=='map')visit(city);pair(match[1].toUpperCase())}
  else if(location.hash==='#camp'&&scene!=='camp')camp()
+ else if(location.hash==='#run'){if(scene==='race')pause();camp(2);selectSport(2)}
+ else if(location.hash==='#map'&&scene!=='map')visit(city)
+ else if(!location.hash&&scene!=='athlete')athlete()
 }
 const initial=location.hash
 window.addEventListener('hashchange',invite)
-dialog.addEventListener('cancel',()=>{if(scene==='map'||scene==='camp'){session++;waiting=false}})
+dialog.addEventListener('cancel',()=>{if(['athlete','map','camp'].includes(scene)){session++;waiting=false}})
 if(initial==='#camp')camp()
-else{map();if(initial){history.replaceState(null,'',initial);invite()}}
+else if(initial==='#map')map()
+else if(initial==='#run'){camp(2);selectSport(2)}
+else if(initial.startsWith('#join')){map();history.replaceState(null,'',initial);invite()}
+else athlete()

@@ -16,7 +16,7 @@ export function stamp(ms){
  return String(Math.floor(n/600)).padStart(2,'0')+':'+String(Math.floor(n/10)%60).padStart(2,'0')+','+n%10
 }
 export function fresh(city,seed){
- return {city,seed,stage:0,at:0,hits:0,combo:0,max:0,score:0,miss:0,clock:0,penalty:0,splits:[],lane:1,speed:0,roll:0,rhythm:2,rev:1,mode:'brief'}
+ return {city,seed,stage:0,at:0,hits:0,combo:0,max:0,score:0,miss:0,clock:0,penalty:0,splits:[],lane:1,speed:0,roll:0,boost:0,rhythm:2,rev:1,mode:'brief'}
 }
 export function pattern(seed,i,stage){
  // Alternate freestyle arms. The wave timing changes with the course.
@@ -34,15 +34,23 @@ export const windowMs=g=>Math.round(beat(g)*(g.stage===0?.285:.40))
 export const target=(g,i=g.at)=>pattern(g.seed,i,g.stage)
 export const time=g=>g.splits.reduce((a,b)=>a+b,0)+g.clock+g.penalty
 export const percent=g=>g.stage===3?100:Math.floor(100*(g.stage+g.hits/goal(g))/3)
+// 0 ready, 2/1 remaining double-distance actions, -1 spent. Each leg starts fresh.
+export function accelerate(g){
+ if(g.mode!=='play'||g.stage>2||g.boost!==0)return false
+ g.boost=2
+ return true
+}
 export function hit(g,quality){
  const lane=target(g)
- g.at++;g.hits++;g.combo++;g.max=Math.max(g.combo,g.max)
+ const step=Math.min(goal(g)-g.hits,g.boost>0?2:1)
+ if(g.boost>0)g.boost=g.boost===2?1:-1
+ g.at++;g.hits+=step;g.combo++;g.max=Math.max(g.combo,g.max)
  const pts=(quality?120:90)+Math.min(10,g.combo-1)*10
  g.score+=pts
- const ev={ok:true,perfect:quality,pts,lane}
+ const ev={ok:true,perfect:quality,pts,lane,step}
  if(g.hits>=goal(g)){
   g.splits.push(Math.round(g.clock+g.penalty))
-  g.stage++;g.at=g.hits=g.clock=g.penalty=g.combo=g.speed=g.roll=0;g.lane=1
+  g.stage++;g.boost=0;g.at=g.hits=g.clock=g.penalty=g.combo=g.speed=g.roll=0;g.lane=1
   g.mode=g.stage===3?'done':'brief'
   ev.end=true
  }
@@ -53,6 +61,11 @@ function miss(g,consume){
  if(consume)g.at++
  g.combo=0;g.miss++;g.penalty+=1000
  return {ok:false,lane}
+}
+export function cueForRun(g){
+ const dt=arrival(g,g.at)-g.clock
+ const lane=target(g)
+ return {lane,label:['Слева','По центру','Справа'][lane],canTap:dt<=1800&&dt>=-windowMs(g),dt}
 }
 // The bicycle stores hundredths of km/h and milliseconds of work in the green zone.
 // No physical input is serialized, so returning from a pause never holds a pedal down.
@@ -105,7 +118,7 @@ export function qualified(city,t){
   &&cities.slice(0,city).every(c=>t.medals[c.i]===true)
 }
 export function migrateRace(g){
- g.speed??=0;g.roll??=0
+ g.speed??=0;g.roll??=0;g.boost??=0
  // Saved swim checkpoints before the rhythm update used a shorter interval.
  if(!g.rhythm&&g.stage===0&&g.clock>0){
    const old=1100-93*g.city

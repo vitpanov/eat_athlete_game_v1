@@ -252,3 +252,121 @@ test('Globe turns relative to the pins, hides the far side and wraps at 360 degr
   assert.ok(Math.abs(project(c.lat,c.lon,c.lat,c.lon+360)[0]-x)<1e-6)
  }
 })
+
+import {accelerate,cueForRun,beat} from '../public/engine.js'
+import {advice,specialty} from '../public/career.js'
+function one(g){
+ if(g.stage===1){
+  g.speed=3000;g.roll=beat(g)-10
+  return tick(g,10,true)
+ }
+ tick(g,arrival(g,g.at)-g.clock)
+ return tap(g,target(g))
+}
+test('A banana doubles exactly two successes per leg, every city and every workout',()=>{
+ for(const c of cities){
+  for(const practice of [false,true]){
+   for(let j=0;j<3;j++){
+    const g=practice?startDrill(createGame(),j,false,c.i,212).g:fresh(c.i,212)
+    g.stage=j
+    assert.ok(!accelerate(g))
+    g.mode='play';assert.ok(accelerate(g));assert.ok(!accelerate(g))
+    assert.equal(one(g).step,2)
+    assert.equal(g.boost,1);assert.equal(g.hits,2);assert.equal(g.at,1)
+    g.mode='pause';assert.ok(!accelerate(g))
+    const b=migrateRace(JSON.parse(JSON.stringify(g)))
+    b.mode='play'
+    assert.equal(one(b).step,2);assert.equal(b.boost,-1);assert.equal(b.hits,4)
+    assert.ok(!accelerate(b))
+    assert.equal(one(b).step,1)
+    assert.equal(b.hits,5);assert.equal(b.combo,3)
+    while(b.stage===j)one(b)
+    assert.equal(b.boost,0)
+    if(j!==2){b.mode='play';assert.ok(accelerate(b))}
+   }
+  }
+ }
+})
+test('Legacy save still gets a banana, a miss leaves the charge intact and a last metre never spills into the next leg',()=>{
+ const g=fresh(0,8);delete g.boost;migrateRace(g)
+ g.mode='play';assert.ok(accelerate(g));tick(g,1450)
+ assert.equal(tap(g,1).ok,false)
+ assert.equal(g.boost,2);assert.equal(g.hits,0)
+ g.hits=goal(g)-1
+ const e=one(g)
+ assert.equal(e.step,1);assert.equal(e.end,true)
+ assert.equal(g.stage,1);assert.equal(g.hits,0);assert.equal(g.boost,0)
+})
+test('The green lane always matches the actual open lane and tap window',()=>{
+ for(const c of cities){
+  const g=fresh(c.i,609);g.stage=2;g.mode='play'
+  assert.equal(cueForRun(g).canTap,false)
+  for(let i=0;i<goal(g);i++){
+   g.clock=arrival(g,g.at)-1800
+   const q=cueForRun(g)
+   assert.ok(q.canTap);assert.equal(q.lane,target(g))
+   assert.ok(tap(g,q.lane).ok)
+   if(g.stage===3)break
+  }
+  assert.equal(g.stage,3)
+ }
+})
+test('Coach recommends the next available care action and respects remaining turns and bottles',()=>{
+ const s=createGame(),p=season(),tip=()=>advice(s,p,0)
+ assert.equal(tip().pose,0);assert.equal(tip().action,'camp');assert.equal(specialty(s),'Универсал')
+ s.fuel=17;s.energy=20;s.water=8
+ assert.equal(tip().action,'water');assert.ok(act(s,'water').ok)
+ assert.equal(tip().action,'menu');assert.ok(act(s,'meal').ok)
+ assert.equal(tip().action,'rest');assert.ok(act(s,'rest').ok)
+ assert.equal(tip().pose,1)
+ s.ap=0;assert.equal(tip().action,'sleep')
+ s.fuel=10;p.best[0]={ms:11};assert.equal(tip().action,'menu')
+ assert.ok(eat(s,p,0));assert.equal(tip().action,'sleep')
+ sleep(s);assert.equal(tip().action,'menu');assert.ok(act(s,'meal').ok)
+ s.water=9;s.today.drinks=3
+ assert.equal(tip().action,'sleep')
+ s.water=70;s.energy=80;s.skills.swim=40
+ assert.equal(specialty(s),'Пловец');assert.equal(tip().action,'goalmap')
+})
+test('An accelerated race really finishes sooner, charges recovery only once, and a recipe works without AP',()=>{
+ const p=season(),s=createGame()
+ const a=race(fresh(1,111)),b=fresh(1,111)
+ for(let j=0;j<3;j++){
+  b.mode='play';assert.ok(accelerate(b));stagePlayBoost(b)
+  assert.ok(b.splits[j]<a.splits[j])
+ }
+ function stagePlayBoost(g){
+  const stage=g.stage
+  if(stage===1)return stagePlay(g)
+  while(g.stage===stage){tick(g,arrival(g,g.at)-g.clock-(stage===2?800:0));tap(g,target(g))}
+ }
+ assert.ok(claim(s,p,b,'finish',null,7).reward)
+ assert.deepEqual([s.energy,s.water,s.fuel,s.fatigue],[70,62,54,25])
+ assert.equal(claim(s,p,b,'finish',null,8).reward,0);assert.equal(s.fuel,54)
+ s.ap=0;assert.ok(eat(s,p,1));assert.equal(s.ap,0);assert.equal(s.fuel,76)
+})
+test('Paired checkpoint accepts the v4 format and preserves each athlete’s own acceleration',async()=>{
+ const db=memoryDB(),ids=[crypto.randomUUID(),crypto.randomUUID()]
+ let code
+ async function send(i,op,g,status=200){
+  const req=new Request('https://test.invalid/api/race',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'Runner',id:ids[i],city:0,op,code,g,ticket:{medals:[],skills:[25,30,30]}})})
+  const res=await exchange(req,db)
+  assert.equal(res.status,status)
+  return res.json()
+ }
+ const a=await send(0,'create')
+ code=a.code
+ const b=await send(1,'join')
+ await send(0,'ready');await send(1,'ready')
+ db.sql.exec('UPDATE races SET start=1')
+ const old=b.me.g;delete old.boost;old.rev=2
+ await send(1,'sync',old)
+ const g=a.me.g;g.mode='play';accelerate(g);one(g);g.rev=2
+ await send(0,'sync',g)
+ const q=await send(1,'poll')
+ assert.equal(q.peer.g.boost,1);assert.equal(q.me.g.boost,0)
+ await send(0,'sync',{...g,boost:3,rev:3},400)
+ g.rev=4;one(g);await send(0,'sync',g)
+ assert.equal((await send(0,'poll')).me.g.boost,-1)
+ db.sql.close()
+})
